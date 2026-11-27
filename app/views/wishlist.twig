@@ -26,6 +26,10 @@
 						{% if errors[field] %}aria-invalid="true" aria-describedby="{{ field }}-error"{% endif %}>
 					{% if errors[field] %}<span role="alert" id="{{ field }}-error">{{ errors[field] }}</span>{% endif %}
 				{% endfor %}
+				<label for="note">Why I want this <small>(optional, shown publicly)</small></label>
+				<textarea id="note" name="note" rows="4" maxlength="1000" placeholder="I want this because when I…"
+					{% if errors.note %}aria-invalid="true" aria-describedby="note-error"{% endif %}>{{ item.note }}</textarea>
+				{% if errors.note %}<span role="alert" id="note-error">{{ errors.note }}</span>{% endif %}
 				<datalist id="categories">{% for category in categories %}<option value="{{ category }}"></option>{% endfor %}</datalist>
 				<div><button name="action" value="save">{{ item.id ? 'Save changes' : 'Add to wishlist' }}</button>
 				{% if item.id %}<a href="{{ url_for('wishlist-manage') }}">Cancel</a>{% endif %}</div>
@@ -44,6 +48,7 @@
 					<article>
 						{% if item.image_url %}<img src="{{ item.image_url }}" loading="lazy" alt="" referrerpolicy="no-referrer">{% endif %}
 						<h3>{{ item.name }}</h3>
+						{% if item.note is not same as('') %}<p class="item-note">{{ item.note }}</p>{% endif %}
 						{% if item.price is not same as('') %}<p>Noted price · {{ item.price }}</p>{% endif %}
 						{% if item.product_url %}<a class="store" href="{{ item.product_url }}" rel="noreferrer" aria-label="View {{ item.name }} at the store">View at store ↗</a>{% endif %}
 					</article>

@@ -1,0 +1,2 @@
+ALTER TABLE wishlist_items
+    ADD COLUMN note VARCHAR(1000) NOT NULL DEFAULT '';

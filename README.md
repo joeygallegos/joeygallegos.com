@@ -128,9 +128,9 @@ See [the test and rollout plan](docs/commander-cody-test-plan.md) for local comm
 
 ## Wishlist
 
-Share `/wishlist` for the public list. On `/wishlist/manage`, add an item by name, choose or type a category, and optionally enter a price note, an HTTPS store link and a direct HTTPS picture link. Select a saved item to edit or remove it. Visitors complete purchases with the retailer. Remove a received gift from the editor.
+Share `/wishlist` for the public list. On `/wishlist/manage`, add an item by name, choose or type a category, and optionally enter a price note, an HTTPS store link, a direct HTTPS picture link, and a public note about why you want the item. Select a saved item to edit or remove it. Visitors complete purchases with the retailer. Remove a received gift from the editor.
 
-Before deployment, apply `migrations/wishlist.sql` to the **website database**, allow its application account SELECT, INSERT, UPDATE and DELETE on `wishlist_items`, and run `composer dump-autoload --no-scripts`. Serve over HTTPS and forward the Authorization header to PHP. Set `WISHLIST_PASSWORD_HASH` to a PHP `password_hash()` of your preset password in protected configuration (single-quote hashes in dotenv). Open the editor and sign in as `wishlist` with that password. Use your web server’s login rate limiting.
+Before deployment, apply `migrations/wishlist.sql` followed by `migrations/wishlist-notes.sql` (for an existing wishlist, apply only the notes migration) to the **website database**, allow its application account SELECT, INSERT, UPDATE and DELETE on `wishlist_items`, and run `composer dump-autoload --no-scripts`. Serve over HTTPS and forward the Authorization header to PHP. Set `WISHLIST_PASSWORD_HASH` to a PHP `password_hash()` of your preset password in protected configuration (single-quote hashes in dotenv). Open the editor and sign in as `wishlist` with that password. Use your web server’s login rate limiting.
 
 ### Agent API
 
@@ -145,4 +145,4 @@ curl --fail-with-body https://joeygallegos.com/wishlist/manage/api/items \
   -d '{"name":"Pour-over kettle","category":"Coffee","price":"Around $60","product_url":"https://example.com/kettle"}'
 ```
 
-Create returns HTTP 201 with the item ID and revision. Optional fields are `category`, `price`, `product_url` and `image_url`. GET the same endpoint to list items, or append `/{id}` for one item. POST to `/{id}` with all desired fields and the current `revision` to replace it. To remove it, POST `{"action":"remove","revision":1}` with the current revision. Invalid fields return 422. A stale edit or removal returns 409. Read the current item before retrying.
+Create returns HTTP 201 with the item ID and revision. Optional fields are `category`, `price`, `product_url`, `image_url` and `note`. Notes accept up to 1,000 characters and appear publicly. On update, omitting the `note` key preserves it, and sending an empty string clears it. GET the same endpoint to list items, or append `/{id}` for one item. POST to `/{id}` with all desired fields and the current `revision` to replace it. To remove it, POST `{"action":"remove","revision":1}` with the current revision. Invalid fields return 422. A stale edit or removal returns 409. Read the current item before retrying.

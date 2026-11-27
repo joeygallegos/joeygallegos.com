@@ -92,8 +92,12 @@ final class WishlistController extends BaseController
 		$values = [];
 		$errors = [];
 		if ($action === 'save') {
-			foreach (['name' => 200, 'category' => 100, 'price' => 80, 'product_url' => 2048, 'image_url' => 2048] as $field => $limit) {
-				$value = $body[$field] ?? '';
+			foreach (['name' => 200, 'category' => 100, 'price' => 80, 'note' => 1000, 'product_url' => 2048, 'image_url' => 2048] as $field => $limit) {
+				// Existing clients omit notes on update. An explicit empty note clears it.
+				if ($field === 'note' && $id !== null && !array_key_exists('note', $body)) {
+					continue;
+				}
+				$value = array_key_exists($field, $body) && $field === 'note' ? $body[$field] : ($body[$field] ?? '');
 				$values[$field] = is_string($value) ? trim($value) : '';
 				if (!is_string($value) || mb_strlen($values[$field]) > $limit) {
 					$errors[$field] = "Enter up to $limit characters.";
