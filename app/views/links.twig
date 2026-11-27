@@ -30,7 +30,8 @@ ul.links-list {
 					Now listening to:<br><br>{{ currentSongSpotify.song }} by {{ currentSongSpotify.artist }}
 					{% endif %}
 				</h3>
-				    {% if pageLinks is not empty %}
+			    <a href="{{ url_for('wishlist') }}" class="button">Wishlist</a>
+			    {% if pageLinks is not empty %}
                         <ul class="links-list">
                             {% for link in pageLinks %}
                                 <li>
@@ -43,8 +44,6 @@ ul.links-list {
                                 </li>
                             {% endfor %}
                         </ul>
-                    {% else %}
-                        <p>404 - no links found.</p>
                     {% endif %}
 			</div>
 		</div>

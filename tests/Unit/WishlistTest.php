@@ -1,0 +1,93 @@
+<?php
+
+use DI\Container;
+use Illuminate\Database\Capsule\Manager as DB;
+use PHPUnit\Framework\TestCase;
+use Slim\Csrf\Guard;
+use Slim\Factory\AppFactory;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Views\Twig;
+use Slim\Views\TwigMiddleware;
+
+final class WishlistTest extends TestCase
+{
+	public function testOwnerAndVisitorWorkflow(): void
+	{
+		if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+			self::markTestSkipped('Enable pdo_sqlite for the isolated wishlist workflow test.');
+		}
+		$db = new DB();
+		$db->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
+		$db->setAsGlobal();
+		DB::connection()->statement("CREATE TABLE wishlist_items (id INTEGER PRIMARY KEY, category TEXT, name TEXT, price TEXT, product_url TEXT, image_url TEXT, revision INTEGER DEFAULT 1)");
+
+		$container = new Container();
+		$container->set('contactFormLogger', new stdClass());
+		$container->set('randomGenerator', new class { public function generateString() { return 'test'; } });
+		AppFactory::setContainer($container);
+		$app = AppFactory::create();
+		require dirname(__DIR__, 2) . '/app/routes.php';
+		$view = Twig::create(dirname(__DIR__, 2) . '/app/views');
+		$container->set('view', $view);
+		$app->add(TwigMiddleware::create($app, $view));
+		$tokens = [];
+		$app->add(new \App\Middleware\WishlistAccess(new Guard($app->getResponseFactory(), 'csrf', $tokens)));
+		$send = static function ($method, $path, $body = [], $owner = true) use ($app) {
+			$request = (new ServerRequestFactory())->createServerRequest($method, 'https://example.test/wishlist' . $path,
+				[]);
+			if ($owner) {
+				$request = $request->withHeader('Authorization', 'Basic ' . base64_encode('wishlist:test-password'));
+			}
+			return $app->handle($request->withParsedBody($body));
+		};
+		// Read the actual form tokens so every mutation exercises the application's one-use CSRF contract.
+		$post = static function ($path, $body) use ($send) {
+			$html = (string)$send('GET', $path)->getBody();
+			foreach (['csrf_name', 'csrf_value'] as $key) {
+				self::assertSame(1, preg_match('/name="' . $key . '" value="([^"]+)"/', $html, $match));
+				$body[$key] = $match[1];
+			}
+			self::assertSame(1, preg_match('/<form method="post" action="([^"]+)"/', $html, $match));
+			return $send('POST', substr($match[1], strlen('/wishlist')), $body);
+		};
+
+		$previousToken = getenv('WISHLIST_API_TOKEN');
+		$token = bin2hex(random_bytes(24));
+		putenv('WISHLIST_API_TOKEN=' . $token);
+		$original = getenv('WISHLIST_PASSWORD_HASH');
+		putenv('WISHLIST_PASSWORD_HASH=' . password_hash('test-password', PASSWORD_BCRYPT, ['cost' => 4]));
+		try {
+			self::assertSame(401, $send('GET', '/manage', [], false)->getStatusCode());
+			self::assertSame(400, $send('POST', '/manage/api/items', ['action' => 'save'])->getStatusCode());
+			self::assertSame(422, $post('/manage', ['action' => 'save', 'image_url' => 'file:///tmp/photo'])->getStatusCode());
+			$item = ['action' => 'save', 'name' => 'Salt & Pepper', 'category' => 'Kitchen', 'price' => 'Around $25',
+				'product_url' => 'https://example.test/shop', 'image_url' => 'https://example.test/photo.jpg'];
+			self::assertSame(303, $post('/manage', $item)->getStatusCode());
+			$public = (string)$send('GET', '', [], false)->getBody();
+			foreach (['Kitchen', 'Salt &amp; Pepper', 'Around $25', 'href="https://example.test/shop"', 'src="https://example.test/photo.jpg"'] as $expected) {
+				self::assertStringContainsString($expected, $public);
+			}
+			self::assertSame(303, $post('/manage/1', ['action' => 'save', 'name' => 'New idea', 'revision' => '1'])->getStatusCode());
+			self::assertStringContainsString('Uncategorized', (string)$send('GET', '')->getBody());
+			self::assertSame(409, $post('/manage/1', ['action' => 'remove', 'revision' => '1'])->getStatusCode());
+			self::assertSame(303, $post('/manage/1', ['action' => 'remove', 'revision' => '2'])->getStatusCode());
+			self::assertSame(404, $send('GET', '/manage/1')->getStatusCode());
+			self::assertStringContainsString('Check back soon', (string)$send('GET', '')->getBody());
+
+			$request = (new ServerRequestFactory())->createServerRequest('POST', 'https://example.test/wishlist/manage/api/items')
+				->withHeader('Content-Type', 'application/json')
+				->withHeader('Authorization', 'Bearer ' . $token);
+			$request->getBody()->write(json_encode(['name' => 'Agent gift']));
+			self::assertSame(400, $app->handle($request->withoutHeader('Authorization'))->getStatusCode());
+			$result = $app->handle($request);
+			self::assertSame(201, $result->getStatusCode());
+			self::assertSame(1, json_decode((string)$result->getBody(), true)['revision']);
+			$list = $app->handle($request->withMethod('GET'));
+			self::assertSame('Agent gift', json_decode((string)$list->getBody(), true)['items'][0]['name']);
+			self::assertStringContainsString('Agent gift', (string)$send('GET', '')->getBody());
+		} finally {
+			putenv($previousToken === false ? 'WISHLIST_API_TOKEN' : 'WISHLIST_API_TOKEN=' . $previousToken);
+			putenv($original === false ? 'WISHLIST_PASSWORD_HASH' : 'WISHLIST_PASSWORD_HASH=' . $original);
+		}
+	}
+}

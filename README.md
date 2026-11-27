@@ -109,3 +109,40 @@ Migrate every caller before deployment. Missing or invalid credentials return a 
 Unsafe requests are protected by one-use, session-backed CSRF tokens. Contact-form validation preserves only visible form fields for the next request and never retains CSRF, honeypot, or session safeguards.
 
 Production uses branded 404, 405, and 500 pages without exception details. The `/debug/`, `/test/`, and Spotify authorization routes are not registered in production.
+
+## Commander Cody
+
+Access-denied responses say `Invalid access with that chain code` and display a rejected chain-code UUID once after the clean-URL redirect. Missing or malformed UUIDs show `UUID: not provided`. Treat error-page screenshots as sensitive because they can contain a previously valid credential; successful credentials remain stored only as hashes.
+
+The opt-in `/commandercody/` console queues the existing six remote-PC commands; it never executes OS commands. Its Slim controller and queue model preserve `INSERT INTO orders (source, command_uuid) VALUES (?, ?)` with source `66` and the supplied UUIDs. The remote executor is unchanged. The mobile console keeps the Commander Cody theme, playback-first controls, power confirmation in JavaScript, success/error feedback and optional sound. Without JavaScript, power buttons immediately submit; the page displays a warning.
+
+Use the **existing Commander Cody database**, separate from the website database. PHP requires the PDO MySQL extension. Set `CODY_DB_HOST`, `CODY_DB_PORT`, `CODY_DB_NAME`, `CODY_DB_USER` and `CODY_DB_PASS` in server configuration or the application's protected `app/env/config.env`. Do not change the website's `DB_*` settings. The existing queue/MFA schema must include `orders(source, command_uuid)` and `mfa_settings(id, secret_base32)`. If `cody_mfa_guard` is missing, review and apply `migrations/commander-cody-mfa-guard.sql` with a migration account to that existing database. It only adds persistent MFA throttle/replay state, preserving orders and enrollment. Confirm both MFA tables are InnoDB. Runtime permissions are SELECT on both MFA tables, INSERT on `orders` and `mfa_settings`, and UPDATE on `cody_mfa_guard`; no DDL permissions are needed.
+
+Set independent random `CODY_WRITE_NONCE` and `CODY_READ_NONCE` values, run `composer dump-autoload --no-scripts`, and set `CODY_ENABLED=true` only after configuration and staging verification. Existing bookmark links retain `/commandercody/?nonce=<credential>` and exchange the credential for a session before redirecting to a clean URL. Rotation invalidates the corresponding sessions on their next request. Redact query credentials in web/proxy logs; never commit real secrets. HTTPS is mandatory: configure TLS termination to preserve PHP's effective request scheme, without trusting arbitrary forwarded headers. The dedicated `CODYSESSID` cookie uses Secure, HttpOnly, SameSite=Strict and path `/commandercody`, covering either trailing-slash variant. Use PHP's locking file-session handler or a custom handler providing equivalent locking. The feature assumes the whole website origin is trusted; a cookie path does not isolate it from compromised same-origin scripts.
+
+Existing SHA-1/six-digit/30-second TOTP enrollment stays compatible, with a fixed ten-minute authorization window, global five-failure/five-minute lockout and persistent accepted-step replay protection. One shared authenticator identity means lockouts and replay checks affect all operators/observers. Secrets remain in the existing plaintext database field; restrict database and backup access. Enrollment is operator-only and available only when no enrollment exists. MFA reset is an administrator maintenance procedure: disable the console, verify the administrator, remove enrollment `id=1`, reset the guard's failures/blocked_until to `0` and last_step to `-1`, revoke console sessions or rotate credentials, then re-enable and enroll. If earlier enrollment used an external QR service, schedule a controlled secret replacement.
+
+One-use Slim CSRF and console request tokens block replay. Stale tabs receive replacement tokens without automatic retry. A lost response can still leave an uncertain queue outcome; this integration does not add database-backed idempotency. Success means queued, not executed. Haptics/audio are best-effort browser features; standard vibration is unavailable on iOS Safari. Assets are same-origin and the console has a restrictive CSP without inline/CDN scripts.
+
+See [the test and rollout plan](docs/commander-cody-test-plan.md) for local commands, staging MySQL/concurrency/device checks and rollback. No dependency changes are required.
+
+## Wishlist
+
+Share `/wishlist` for the public list. On `/wishlist/manage`, add an item by name, choose or type a category, and optionally enter a price note, an HTTPS store link and a direct HTTPS picture link. Select a saved item to edit or remove it. Visitors complete purchases with the retailer. Remove a received gift from the editor.
+
+Before deployment, apply `migrations/wishlist.sql` to the **website database**, allow its application account SELECT, INSERT, UPDATE and DELETE on `wishlist_items`, and run `composer dump-autoload --no-scripts`. Serve over HTTPS and forward the Authorization header to PHP. Set `WISHLIST_PASSWORD_HASH` to a PHP `password_hash()` of your preset password in protected configuration (single-quote hashes in dotenv). Open the editor and sign in as `wishlist` with that password. Use your web server’s login rate limiting.
+
+### Agent API
+
+Set `WISHLIST_API_TOKEN` to an independent random secret of at least 32 characters. Send it in the Authorization bearer header over HTTPS. Rotate it to revoke agent access. The management form posts to the same API using the owner login and the site’s one-use CSRF tokens.
+
+With `WISHLIST_API_TOKEN` available in the agent’s environment, this shell example adds an item:
+
+```sh
+curl --fail-with-body https://joeygallegos.com/wishlist/manage/api/items \
+  -H "Authorization: Bearer ${WISHLIST_API_TOKEN}" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Pour-over kettle","category":"Coffee","price":"Around $60","product_url":"https://example.com/kettle"}'
+```
+
+Create returns HTTP 201 with the item ID and revision. Optional fields are `category`, `price`, `product_url` and `image_url`. GET the same endpoint to list items, or append `/{id}` for one item. POST to `/{id}` with all desired fields and the current `revision` to replace it. To remove it, POST `{"action":"remove","revision":1}` with the current revision. Invalid fields return 422. A stale edit or removal returns 409. Read the current item before retrying.

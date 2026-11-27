@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{ manage ? 'Manage wishlist' : 'Joey’s wishlist' }} · Joey Gallegos</title>
+	<link rel="stylesheet" href="/assets/styles/wishlist.css">
+</head>
+<body>
+<main>
+	<nav><a href="{{ url_for('home') }}">Joey Gallegos</a>
+	{% if manage %}<a href="{{ url_for('wishlist') }}">View public wishlist</a>{% endif %}</nav>
+	<h1>{{ manage ? 'Manage wishlist' : 'My wishlist' }}</h1>
+	{% if manage %}
+		<section>
+			<h2>{{ item.id ? 'Edit item' : 'Add an item' }}</h2>
+			<form method="post" action="{{ url_for('wishlist-api', item.id ? {id: item.id} : {}) }}">
+				<input type="hidden" name="csrf_name" value="{{ csrf_name }}">
+				<input type="hidden" name="csrf_value" value="{{ csrf_value }}">
+				<input type="hidden" name="revision" value="{{ item.revision }}">
+				{% for field, label in {name: 'Item name', category: 'Category', price: 'Noted price', product_url: 'Product link', image_url: 'Picture link'} %}
+					<label for="{{ field }}">{{ label }}{% if field != 'name' %} <small>(optional)</small>{% endif %}</label>
+					<input id="{{ field }}" name="{{ field }}" value="{{ attribute(item, field) }}"
+						type="{{ field ends with '_url' ? 'url' : 'text' }}"
+						{% if field == 'name' %}required maxlength="200"{% elseif field == 'category' %}list="categories" maxlength="100"{% elseif field == 'price' %}maxlength="80" placeholder="About $40"{% else %}maxlength="2048" placeholder="https://…"{% endif %}
+						{% if errors[field] %}aria-invalid="true" aria-describedby="{{ field }}-error"{% endif %}>
+					{% if errors[field] %}<span role="alert" id="{{ field }}-error">{{ errors[field] }}</span>{% endif %}
+				{% endfor %}
+				<datalist id="categories">{% for category in categories %}<option value="{{ category }}"></option>{% endfor %}</datalist>
+				<div><button name="action" value="save">{{ item.id ? 'Save changes' : 'Add to wishlist' }}</button>
+				{% if item.id %}<a href="{{ url_for('wishlist-manage') }}">Cancel</a>{% endif %}</div>
+				{% if item.id %}<details><summary>Remove item</summary><p>Remove this item from your wishlist?</p>
+					<button name="action" value="remove" formnovalidate>Yes, remove item</button></details>{% endif %}
+			</form>
+		</section>
+		{% if items is not empty %}<section><h2>Saved items</h2><ul>
+			{% for saved in items %}<li><a href="{{ url_for('wishlist-manage', {id: saved.id}) }}">{{ saved.name }}</a> · {{ saved.category }}</li>{% endfor %}
+		</ul></section>{% endif %}
+	{% else %}
+		{% if groups is not empty %}<p>Gift ideas I’ve picked out. Follow a store link to buy a gift.</p>{% endif %}
+		{% for category, items in groups %}
+			<section><h2>{{ category }}</h2><div class="cards">
+				{% for item in items %}
+					<article>
+						{% if item.image_url %}<img src="{{ item.image_url }}" loading="lazy" alt="" referrerpolicy="no-referrer">{% endif %}
+						<h3>{{ item.name }}</h3>
+						{% if item.price is not same as('') %}<p>Noted price · {{ item.price }}</p>{% endif %}
+						{% if item.product_url %}<a class="store" href="{{ item.product_url }}" rel="noreferrer" aria-label="View {{ item.name }} at the store">View at store ↗</a>{% endif %}
+					</article>
+				{% endfor %}
+			</div></section>
+		{% else %}<p>I haven’t added any gift ideas yet. Check back soon.</p>{% endfor %}
+	{% endif %}
+</main>
+</body>
+</html>

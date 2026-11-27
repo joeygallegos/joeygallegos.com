@@ -28,6 +28,12 @@ $app->get('/portfolio/{descriptor}', ProjectController::class . ':getProjectPage
 
 $app->get('/links', HomeController::class . ':getLinksPage')->setName('links-get');
 
+$app->get('/wishlist', \App\Controllers\WishlistController::class . ':index')->setName('wishlist');
+$app->get('/wishlist/manage[/{id:[0-9]+}]', \App\Controllers\WishlistController::class . ':manage')
+	->setName('wishlist-manage');
+$app->map(['GET', 'POST'], '/wishlist/manage/api/items[/{id:[0-9]+}]', \App\Controllers\WishlistController::class . ':api')
+	->setName('wishlist-api');
+
 // ----------------------------------------------
 // SOCIAL PAGE
 // ----------------------------------------------
@@ -58,3 +64,9 @@ if (
 
 $app->get('/api/listen', SiteListenerController::class . ':getResponseFromSite')
 	->setName('api-site-listen-get');
+
+// Disabled until dedicated credentials, database and MFA guard are provisioned.
+if (getenv('CODY_ENABLED') === 'true') {
+	$app->map(['GET', 'POST'], '/commandercody[/]', \App\Controllers\CommanderCodyController::class . ':console')
+		->setName('commander-cody');
+}

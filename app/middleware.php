@@ -69,7 +69,7 @@ $app->add(TwigMiddleware::createFromContainer($app));
 
 // Register after Twig so Slim's LIFO middleware stack validates unsafe
 // requests before form middleware or controllers can process their payloads.
-$app->add($csrfGuard);
+$app->add(new \App\Middleware\WishlistAccess($csrfGuard));
 
 // random generator
 $container->set('app', function () use ($app) {
@@ -244,3 +244,10 @@ $errorMiddleware->setDefaultErrorHandler(new ApplicationErrorHandler(
 	$app->getResponseFactory()
 ));
 $app->add($errorMiddleware);
+
+// Outermost so console security headers cover CSRF rejection and handled errors.
+$app->add(new \App\Middleware\CommanderCodyProtection());
+
+$container->set(\App\Models\CommanderCody::class, static function () {
+	return \App\Models\CommanderCody::fromEnvironment();
+});

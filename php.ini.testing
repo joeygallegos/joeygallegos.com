@@ -1,0 +1,8 @@
+extension_dir="C:/Users/Joey/scoop/apps/laragon/current/bin/php/php-8.3.30-Win32-vs16-x64/ext"
+extension=openssl
+extension=curl
+extension=mbstring
+extension=fileinfo
+extension=zip
+date.timezone=America/Chicago
+error_reporting=E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED

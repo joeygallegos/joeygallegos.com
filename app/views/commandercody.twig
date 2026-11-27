@@ -1,0 +1,72 @@
+{% macro fields(op, csrf, post_token) %}
+{% for name, value in csrf %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+<input type="hidden" name="post_token" value="{{ post_token }}">
+<input type="hidden" name="op" value="{{ op }}">
+{% endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Commander Cody — Command Console</title>
+<link rel="stylesheet" href="/assets/styles/commandercody.css">
+<script src="/assets/scripts/commandercody.js" defer></script>
+</head>
+<body>
+<div id="toastHost"><div id="toast" class="hidden" role="status" aria-live="polite" aria-atomic="true"></div></div>
+<main>
+<header class="panel">
+ <p class="eyebrow">212th Attack Battalion</p>
+ <h1>Commander Cody</h1><p class="muted">Command Console</p>
+ <div class="badges">
+ <span>Chain Code: {{ operator ? 'Operator' : 'Observer' }}</span>
+ <span>{{ active ? 'MFA verified' : 'MFA required' }}</span>
+ {% if active %}<span id="sessionRemaining" data-seconds="{{ remaining }}"></span>{% endif %}
+ </div>
+ {% if active %}<form method="post" action="/commandercody/" class="lock-form">
+ {{ _self.fields('logout', csrf, post_token) }}<button>Lock console</button></form>{% endif %}
+</header>
+{% if flash %}<p role="status" class="notice {{ flash[0] ? 'success' : 'error' }}">{{ flash[1] }}</p>{% endif %}
+{% if not active %}
+<section class="panel">
+ <h2>{{ enrolled ? 'MFA challenge' : 'MFA enrollment' }}</h2>
+ {% if not enrolled and not operator %}<p>Ask an operator to enroll MFA first.</p>
+ {% else %}
+ {% if not enrolled %}
+ <p>Add a time-based account named Commander Cody in your authenticator using this setup key (SHA-1, 6 digits, 30 seconds).</p>
+ <p class="setup-key">{{ pending }}</p>
+ {% endif %}
+ <form method="post" action="/commandercody/" class="mfa-form">
+ {{ _self.fields(enrolled ? 'login_mfa' : 'enroll_confirm', csrf, post_token) }}
+ <label for="otp">Six-digit authenticator code</label>
+ <input id="otp" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+ <button class="primary">Verify &amp; unlock</button>
+ </form>
+ {% endif %}
+</section>
+{% else %}
+<p class="muted">Orders are queued for the remote executor. {{ operator ? 'Tap a control to send.' : 'Observer mode: controls disabled.' }}</p>
+{% for group, heading in {playback: 'Playback controls', system: 'System controls'} %}
+<section class="panel {{ group == 'system' ? 'power' : '' }}">
+ <h2>{{ heading }}</h2>
+ {% if group == 'system' %}<p class="warning">Power operations take effect after 60 seconds. Confirm when prompted.</p>
+ <noscript><p class="warning">JavaScript is off. Submitting a power control immediately queues the order.</p></noscript>{% endif %}
+ <div class="controls">
+ {% for id, cmd in commands %}{% if cmd[2] == group %}
+ <form class="js-command-form" method="post" action="/commandercody/" data-group="{{ group }}" data-label="{{ cmd[0] }}">
+ {{ _self.fields('run_command', csrf, post_token) }}
+ <input type="hidden" name="command" value="{{ id }}">
+ <button type="submit" class="command" {{ operator ? '' : 'disabled' }}>
+ <span aria-hidden="true" class="icon">{{ cmd[3] }}</span>
+ <span class="label">{{ cmd[0] }}</span><span class="description">{{ cmd[1] }}</span>
+ </button></form>
+ {% endif %}{% endfor %}
+ </div>
+</section>
+{% endfor %}
+<label class="panel sound"><input id="soundFeedback" type="checkbox"> Enable sound feedback (optional)</label>
+{% endif %}
+<footer>“Good soldiers follow orders.”</footer>
+</main>
+</body>
+</html>
