@@ -4,7 +4,8 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>{{ manage ? 'Manage wishlist' : 'Joey’s wishlist' }} · Joey Gallegos</title>
-	<link rel="stylesheet" href="/assets/styles/wishlist.css">
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Karla:400,700|Montserrat:100,300,400,500">
+	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=2">
 </head>
 <body>
 <main>
@@ -47,7 +48,10 @@
 	{% else %}
 		{% if has_items %}
 			<form class="price-filter" method="get" action="{{ url_for('wishlist') }}" aria-label="Shop by price">
-				<label for="price">Shop by price</label>
+				<div>
+					<label for="price">Shop by price</label>
+					<small id="price-guide">Uses the first dollar amount shown.</small>
+				</div>
 				<div class="price-controls">
 					<select id="price" name="price" aria-describedby="price-guide">
 						<option value="all"{{ price_view == 'all' ? ' selected' }}>All gifts by category</option>
@@ -57,9 +61,8 @@
 						{% endfor %}
 					</select>
 					<button type="submit">Apply</button>
-					{% if price_view != 'all' %}<a href="{{ url_for('wishlist') }}">Clear</a>{% endif %}
+					{% if price_view != 'all' %}<a href="{{ url_for('wishlist') }}">Reset</a>{% endif %}
 				</div>
-				<small id="price-guide">Items are grouped by the first dollar amount shown.</small>
 			</form>
 		{% endif %}
 		{% for category, items in groups %}
@@ -73,8 +76,12 @@
 							<strong>Why I want this</strong>
 							<p class="item-note"><span class="quote-mark" aria-hidden="true">&#8220;</span>{{ item.note }}</p>
 						</blockquote>{% endif %}
-						{% if item.price is not same as('') %}<p>Noted price · {{ item.price }}</p>{% endif %}
-						{% if item.product_url %}<a class="store" href="{{ item.product_url }}" rel="noreferrer" aria-label="View {{ item.name }} at the store">View at store ↗</a>{% endif %}
+						{% if item.price is not same as('') or item.product_url %}
+							<div class="item-actions">
+								{% if item.price is not same as('') %}<p class="item-price">{{ item.price }}</p>{% endif %}
+								{% if item.product_url %}<a class="store" href="{{ item.product_url }}" rel="noreferrer" aria-label="View {{ item.name }} at the store">View at store <span aria-hidden="true">↗</span></a>{% endif %}
+							</div>
+						{% endif %}
 					</article>
 				{% endfor %}
 			</div></section>

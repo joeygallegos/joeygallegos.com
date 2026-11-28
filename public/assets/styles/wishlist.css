@@ -1,35 +1,82 @@
+:root {
+	color-scheme: light;
+	/* Use the site's blue for accents and a deeper shade for readable white button text. */
+	--ink: #1b2131;
+	--muted: #525d74;
+	--accent: #2a80fc;
+	--action: #175dcb;
+	--action-deep: #124a9e;
+	--line: #dce3ef;
+	--surface: #f5f8fe;
+	--shadow: 0 4px 14px rgb(23 43 99 / 8%);
+}
+
 * { box-sizing: border-box; }
-body { margin: 0; background: #faf9f6; color: #242e38; font: 1rem/1.55 system-ui, sans-serif; }
-main { max-width: 66rem; margin: auto; padding: 1.5rem clamp(1rem, 4vw, 3rem) 4rem; }
-nav { display: flex; justify-content: space-between; border-bottom: 1px solid #cad0cc; padding-bottom: 1rem; }
-a, summary { color: #175946; }
-h1, h2, h3 { line-height: 1.15; overflow-wrap: anywhere; }
-h1 { font: 500 clamp(3rem, 8vw, 5rem)/1.1 Georgia, serif; margin: 3rem 0 1rem; }
+body { margin: 0; background: white; color: var(--ink); font: 1rem/1.5 "Karla", "Montserrat", Arial, sans-serif; }
+main { max-width: 72rem; margin: auto; padding: 0 clamp(1rem, 4vw, 3rem) 4rem; }
+nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; border-bottom: 1px solid var(--line); padding: 1rem 0; }
+nav a:first-child { font-weight: 700; }
+a, summary { color: var(--action); }
+:where(a, button, input, textarea, select, summary):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+h1, h2, h3 { line-height: 1.16; overflow-wrap: anywhere; }
+h1 { font-size: clamp(2.25rem, 5.5vw, 3.5rem); letter-spacing: -.045em; margin: clamp(1.7rem, 5vw, 3rem) 0 1.25rem; }
+h2 { font-size: 1.75rem; letter-spacing: -.025em; margin: 0 0 .85rem; }
 section { margin-top: 2.5rem; }
-h2 { font: 500 2rem/1.2 Georgia, serif; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
-article, form { background: white; border: 1px solid #d4d9d6; padding: 1.25rem; border-radius: .75rem; }
-article { display: flex; flex-direction: column; align-items: flex-start; overflow-wrap: anywhere; }
-article img { width: 100%; height: 11rem; object-fit: contain; }
-article h3 { margin: .75rem 0; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
+article, form { background: white; border: 1px solid var(--line); padding: 1.25rem; border-radius: .85rem; }
+article {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	align-items: flex-start;
+	overflow-wrap: anywhere;
+	box-shadow: var(--shadow);
+}
+article img { width: 100%; height: 11rem; object-fit: contain; background: var(--surface); border-radius: .5rem; margin-bottom: .9rem; }
+article h3 { font-size: 1.26rem; letter-spacing: -.018em; margin: 0 0 .5rem; }
 article p { margin: 0 0 .75rem; }
-.item-quote { margin: 0 0 .75rem; padding-inline-start: .75rem; border-inline-start: 2px solid #b4cbbf; }
-.item-quote strong { color: #175946; font-size: .875rem; }
-.item-quote .item-note { margin: .2rem 0 0; white-space: pre-wrap; font: italic 1.1rem/1.45 Georgia, serif; }
-.quote-mark { display: inline-block; margin-inline-end: .2rem; color: #175946; font: 2.1rem/.55 Georgia, serif; vertical-align: -.15em; }
-textarea { resize: vertical; }
-.store { margin-top: auto; font-weight: 600; }
+.item-subtitle { color: var(--muted); }
+.item-quote { margin: 0 0 .8rem; padding: .55rem .7rem; border-inline-start: 3px solid var(--accent); background: var(--surface); }
+.item-quote strong { color: var(--action-deep); font-size: .875rem; }
+.item-quote .item-note { margin: .2rem 0 0; white-space: pre-wrap; font-style: italic; }
+.quote-mark { display: inline-block; margin-inline-end: .15rem; color: var(--action); font: 2.1rem/.55 Georgia, serif; vertical-align: -.2em; }
+.item-actions { display: grid; justify-items: start; gap: .6rem; margin-top: auto; padding-top: .35rem; }
+.item-actions .item-price { margin: 0; padding: .25rem .55rem; border-radius: .4rem; background: var(--surface); color: var(--action-deep); font-weight: 700; }
+.store { display: inline-flex; align-items: center; gap: .45rem; min-height: 2rem; font-weight: 700; text-underline-offset: .19em; }
+
 form { display: grid; gap: .4rem; max-width: 36rem; }
-label { margin-top: .5rem; font-weight: 600; }
+label { margin-top: .5rem; font-weight: 700; }
 small { font-weight: normal; }
-input, textarea, select, button { padding: .7rem; border: 1px solid #87948c; border-radius: .35rem; font: inherit; min-width: 0; }
-button { margin: .75rem .75rem .25rem 0; background: #175946; color: white; cursor: pointer; }
+input, textarea, select, button { padding: .6rem .75rem; border: 1px solid #74809a; border-radius: .4rem; font: inherit; min-width: 0; }
+textarea { resize: vertical; }
+button { margin: .75rem .75rem .25rem 0; background: var(--action); color: white; cursor: pointer; font-weight: 700; border-color: var(--action); }
+button:hover { background: var(--action-deep); }
 summary { cursor: pointer; }
-[role="alert"] { color: #982c19; }
+[role="alert"] { color: #b00020; }
 li { margin-block: .4rem; overflow-wrap: anywhere; }
 
-.price-filter { margin-top: 1.5rem; }
-.price-filter label { margin-top: 0; }
-.price-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-.price-controls select { background: white; color: inherit; max-width: 100%; }
-.price-controls button { margin: 0; }
+.price-filter {
+	grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr);
+	align-items: center;
+	gap: .75rem 1.25rem;
+	max-width: none;
+	padding: clamp(1rem, 3vw, 1.35rem);
+	background: var(--surface);
+}
+.price-filter label { display: block; margin: 0; font-size: 1.08rem; }
+.price-filter small { display: block; margin-top: .15rem; color: var(--muted); }
+.price-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.price-controls select { flex: 1 1 13rem; min-height: 2.75rem; background: white; color: var(--ink); }
+.price-controls button {
+	min-height: 2.75rem;
+	margin: 0;
+	padding: .5rem 1rem;
+	border-bottom: 4px solid var(--action-deep);
+	border-radius: .65rem;
+}
+.price-controls a { padding: .5rem .2rem; font-weight: 700; text-underline-offset: .19em; }
+
+@media (max-width: 42rem) {
+	.price-filter { grid-template-columns: 1fr; }
+}
