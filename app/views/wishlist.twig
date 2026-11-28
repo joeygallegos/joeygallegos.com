@@ -3,7 +3,34 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>{{ manage ? 'Manage wishlist' : 'Joey’s wishlist' }} · Joey Gallegos</title>
+	{% set share_title = 'Joey’s Wishlist' %}
+	{% set share_description = 'Gift ideas from Joey Gallegos. Browse books, tools, games, and safe picks by budget.' %}
+	{% set share_url = 'https://joeygallegos.com/wishlist' %}
+	{% set share_image = 'https://joeygallegos.com/assets/img/meta/wishlist-card.png' %}
+	{% set share_image_alt = 'Joey’s wishlist with a blue gift icon' %}
+	<title>{{ manage ? 'Manage wishlist · Joey Gallegos' : share_title }}</title>
+	<meta name="robots" content="noindex">
+	<meta name="theme-color" content="#2a80fc">
+	<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+	{% if not manage %}
+		<meta name="description" content="{{ share_description }}">
+		<link rel="canonical" href="{{ share_url }}">
+		<meta property="og:type" content="website">
+		<meta property="og:site_name" content="Joey Gallegos">
+		<meta property="og:title" content="{{ share_title }}">
+		<meta property="og:description" content="{{ share_description }}">
+		<meta property="og:url" content="{{ share_url }}">
+		<meta property="og:image" content="{{ share_image }}">
+		<meta property="og:image:type" content="image/png">
+		<meta property="og:image:width" content="1200">
+		<meta property="og:image:height" content="630">
+		<meta property="og:image:alt" content="{{ share_image_alt }}">
+		<meta name="twitter:card" content="summary_large_image">
+		<meta name="twitter:title" content="{{ share_title }}">
+		<meta name="twitter:description" content="{{ share_description }}">
+		<meta name="twitter:image" content="{{ share_image }}">
+		<meta name="twitter:image:alt" content="{{ share_image_alt }}">
+	{% endif %}
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Karla:400,700|Montserrat:100,300,400,500">
 	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=2">
 </head>
