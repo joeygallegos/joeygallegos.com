@@ -18,7 +18,7 @@ final class WishlistController extends BaseController
 
 	public function index(Request $request, Response $response): Response
 	{
-		$groups = DB::table('wishlist_entries')->orderBy('category')->orderBy('name')->orderBy('id')->get()->groupBy('category');
+		$groups = DB::table('wishlist_gifts')->orderBy('category')->orderBy('name')->orderBy('id')->get()->groupBy('category');
 		return $this->container->get('view')->render($response, 'wishlist.twig', ['groups' => $groups]);
 	}
 
@@ -47,7 +47,7 @@ final class WishlistController extends BaseController
 		if ($denied = $this->authenticate($request, $response)) {
 			return $denied;
 		}
-		$item = isset($args['id']) ? DB::table('wishlist_entries')->find($args['id']) : null;
+		$item = isset($args['id']) ? DB::table('wishlist_gifts')->find($args['id']) : null;
 		if (isset($args['id']) && !$item) {
 			return $this->responseWithJson($request, $response, ['message' => 'Item no longer exists.'], 404);
 		}
@@ -56,7 +56,7 @@ final class WishlistController extends BaseController
 
 	private function editor(Request $request, Response $response, array $item, array $errors = []): Response
 	{
-		$items = DB::table('wishlist_entries')->orderBy('category')->orderBy('name')->get(['id', 'category', 'name']);
+		$items = DB::table('wishlist_gifts')->orderBy('category')->orderBy('name')->get(['id', 'category', 'name']);
 		return $this->container->get('view')->render($response, 'wishlist.twig', [
 			'manage' => true, 'item' => $item, 'items' => $items, 'errors' => $errors,
 			'categories' => $items->pluck('category')->unique(),
@@ -73,9 +73,9 @@ final class WishlistController extends BaseController
 		$id = $args['id'] ?? null;
 		if ($request->getMethod() === 'GET') {
 			if ($id === null) {
-				return $this->responseWithJson($request, $response, ['items' => DB::table('wishlist_entries')->orderBy('id')->get()]);
+				return $this->responseWithJson($request, $response, ['items' => DB::table('wishlist_gifts')->orderBy('id')->get()]);
 			}
-			$item = DB::table('wishlist_entries')->find($id);
+			$item = DB::table('wishlist_gifts')->find($id);
 			return $this->responseWithJson($request, $response, $item ? ['item' => $item] : ['message' => 'Item no longer exists.'], $item ? 200 : 404);
 		}
 
@@ -92,12 +92,12 @@ final class WishlistController extends BaseController
 		$values = [];
 		$errors = [];
 		if ($action === 'save') {
-			foreach (['name' => 200, 'category' => 100, 'price' => 80, 'note' => 1000, 'product_url' => 2048, 'image_url' => 2048] as $field => $limit) {
-				// Existing clients omit notes on update. An explicit empty note clears it.
-				if ($field === 'note' && $id !== null && !array_key_exists('note', $body)) {
+			foreach (['name' => 200, 'category' => 100, 'price' => 80, 'subtitle' => 240, 'note' => 1000, 'product_url' => 2048, 'image_url' => 2048] as $field => $limit) {
+				// Existing clients may omit the subtitle and note. An explicit empty string clears either field.
+				if (in_array($field, ['subtitle', 'note'], true) && $id !== null && !array_key_exists('note', $body)) {
 					continue;
 				}
-				$value = array_key_exists($field, $body) && $field === 'note' ? $body[$field] : ($body[$field] ?? '');
+				$value = array_key_exists($field, $body) && in_array($field, ['subtitle', 'note'], true) ? $body[$field] : ($body[$field] ?? '');
 				$values[$field] = is_string($value) ? trim($value) : '';
 				if (!is_string($value) || mb_strlen($values[$field]) > $limit) {
 					$errors[$field] = "Enter up to $limit characters.";
@@ -120,7 +120,7 @@ final class WishlistController extends BaseController
 			$values['category'] = $values['category'] === '' ? 'Uncategorized' : $values['category'];
 		}
 		if ($id === null) {
-			$id = DB::table('wishlist_entries')->insertGetId($values);
+			$id = DB::table('wishlist_gifts')->insertGetId($values);
 			$revision = 1;
 			$status = 201;
 		} else {
@@ -129,7 +129,7 @@ final class WishlistController extends BaseController
 			if ($previous === false) {
 				return $this->responseWithJson($request, $response, ['message' => 'Supply the current item revision.'], 422);
 			}
-			$row = DB::table('wishlist_entries')->where('id', $id)->where('revision', $previous);
+			$row = DB::table('wishlist_gifts')->where('id', $id)->where('revision', $previous);
 			$revision = $previous + 1;
 			$changed = $action === 'remove' ? $row->delete() : $row->update($values + ['revision' => $revision]);
 			if (!$changed) {

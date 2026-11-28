@@ -19,7 +19,7 @@ final class WishlistTest extends TestCase
 		$db = new DB();
 		$db->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
 		$db->setAsGlobal();
-		DB::connection()->statement("CREATE TABLE wishlist_entries (id INTEGER PRIMARY KEY, category TEXT, name TEXT, price TEXT, product_url TEXT, image_url TEXT, note TEXT DEFAULT '', revision INTEGER DEFAULT 1)");
+		DB::connection()->statement("CREATE TABLE wishlist_gifts (id INTEGER PRIMARY KEY, category TEXT, name TEXT, price TEXT, product_url TEXT, image_url TEXT, subtitle TEXT DEFAULT '', note TEXT DEFAULT '', revision INTEGER DEFAULT 1)");
 
 		$container = new Container();
 		$container->set('contactFormLogger', new stdClass());
@@ -60,11 +60,11 @@ final class WishlistTest extends TestCase
 			self::assertSame(401, $send('GET', '/manage', [], false)->getStatusCode());
 			self::assertSame(400, $send('POST', '/manage/api/items', ['action' => 'save'])->getStatusCode());
 			self::assertSame(422, $post('/manage', ['action' => 'save', 'image_url' => 'file:///tmp/photo'])->getStatusCode());
-			$item = ['action' => 'save', 'name' => 'Salt & Pepper', 'category' => 'Kitchen', 'price' => 'Around $25', 'note' => "For dinner\nwith <friends>",
+			$item = ['action' => 'save', 'name' => 'Salt & Pepper', 'category' => 'Kitchen', 'price' => 'Around $25', 'subtitle' => 'For the kitchen', 'note' => "For dinner\nwith <friends>",
 				'product_url' => 'https://example.test/shop', 'image_url' => 'https://example.test/photo.jpg'];
 			self::assertSame(303, $post('/manage', $item)->getStatusCode());
 			$public = (string)$send('GET', '', [], false)->getBody();
-			foreach (['Kitchen', 'Salt &amp; Pepper', 'Around $25', 'with &lt;friends&gt;', 'href="https://example.test/shop"', 'src="https://example.test/photo.jpg"'] as $expected) {
+			foreach (['Kitchen', 'Salt &amp; Pepper', 'Around $25', 'For the kitchen', 'Why I want this', 'with &lt;friends&gt;', 'href="https://example.test/shop"', 'src="https://example.test/photo.jpg"'] as $expected) {
 				self::assertStringContainsString($expected, $public);
 			}
 			self::assertSame(303, $post('/manage/1', ['action' => 'save', 'name' => 'New idea', 'revision' => '1'])->getStatusCode());
