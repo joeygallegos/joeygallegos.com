@@ -53,7 +53,10 @@
 						{% if item.image_url %}<img src="{{ item.image_url }}" loading="lazy" alt="" referrerpolicy="no-referrer">{% endif %}
 						<h3>{{ item.name }}</h3>
 						{% if item.subtitle is not same as('') %}<p class="item-subtitle">{{ item.subtitle }}</p>{% endif %}
-						{% if item.note is not same as('') %}<p class="item-note"><strong>Why I want this</strong><br>{{ item.note }}</p>{% endif %}
+						{% if item.note is not same as('') %}<blockquote class="item-quote">
+							<strong>Why I want this</strong>
+							<p class="item-note"><span class="quote-mark" aria-hidden="true">&#8220;</span>{{ item.note }}</p>
+						</blockquote>{% endif %}
 						{% if item.price is not same as('') %}<p>Noted price · {{ item.price }}</p>{% endif %}
 						{% if item.product_url %}<a class="store" href="{{ item.product_url }}" rel="noreferrer" aria-label="View {{ item.name }} at the store">View at store ↗</a>{% endif %}
 					</article>
