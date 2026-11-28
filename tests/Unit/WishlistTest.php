@@ -19,7 +19,7 @@ final class WishlistTest extends TestCase
 		$db = new DB();
 		$db->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
 		$db->setAsGlobal();
-		DB::connection()->statement("CREATE TABLE wishlist_items (id INTEGER PRIMARY KEY, category TEXT, name TEXT, price TEXT, product_url TEXT, image_url TEXT, note TEXT DEFAULT '', revision INTEGER DEFAULT 1)");
+		DB::connection()->statement("CREATE TABLE wishlist_entries (id INTEGER PRIMARY KEY, category TEXT, name TEXT, price TEXT, product_url TEXT, image_url TEXT, note TEXT DEFAULT '', revision INTEGER DEFAULT 1)");
 
 		$container = new Container();
 		$container->set('contactFormLogger', new stdClass());
