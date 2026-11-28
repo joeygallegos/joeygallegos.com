@@ -63,7 +63,11 @@ final class WishlistTest extends TestCase
 			$item = ['action' => 'save', 'name' => 'Salt & Pepper', 'category' => 'Kitchen', 'price' => 'Around $25', 'subtitle' => 'For the kitchen', 'note' => "For dinner\nwith <friends>",
 				'product_url' => 'https://example.test/shop', 'image_url' => 'https://example.test/photo.jpg'];
 			self::assertSame(303, $post('/manage', $item)->getStatusCode());
+			DB::table('wishlist_gifts')->insert(['name' => 'Gift card', 'category' => 'Safe Picks', 'price' => '', 'product_url' => '']);
+			DB::table('wishlist_gifts')->insert(['name' => 'Field guide', 'category' => 'Books', 'price' => '', 'product_url' => '']);
 			$public = (string)$send('GET', '', [], false)->getBody();
+			self::assertMatchesRegularExpression('~<h2>Safe Picks</h2>.*<h2>Books</h2>.*<h2>Kitchen</h2>~s', $public);
+			DB::table('wishlist_gifts')->whereIn('category', ['Safe Picks', 'Books'])->delete();
 			foreach (['Kitchen', 'Salt &amp; Pepper', 'Around $25', 'For the kitchen', 'Why I want this', 'with &lt;friends&gt;', 'href="https://example.test/shop"', 'src="https://example.test/photo.jpg"'] as $expected) {
 				self::assertStringContainsString($expected, $public);
 			}

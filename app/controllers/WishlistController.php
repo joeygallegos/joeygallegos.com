@@ -19,7 +19,17 @@ final class WishlistController extends BaseController
 	public function index(Request $request, Response $response): Response
 	{
 		$groups = DB::table('wishlist_gifts')->orderBy('category')->orderBy('name')->orderBy('id')->get()->groupBy('category');
-		return $this->container->get('view')->render($response, 'wishlist.twig', ['groups' => $groups]);
+		$sectionOrder = require __DIR__ . '/../config/wishlist-section-order.php';
+		$orderedGroups = [];
+		foreach ($sectionOrder as $category) {
+			if ($groups->has($category)) {
+				$orderedGroups[$category] = $groups->get($category);
+			}
+		}
+		// Categories outside the configured order keep the database's alphabetical ordering.
+		return $this->container->get('view')->render($response, 'wishlist.twig', [
+			'groups' => $orderedGroups + $groups->all(),
+		]);
 	}
 
 	private function authenticate(Request $request, Response $response): ?Response

@@ -128,6 +128,8 @@ See [the test and rollout plan](docs/commander-cody-test-plan.md) for local comm
 
 ## Wishlist
 
+Edit `app/config/wishlist-section-order.php` to choose the order of the public sections. Listed categories appear first in the order shown. Other categories appear alphabetically.
+
 Share `/wishlist` for the public list. On `/wishlist/manage`, add an item by name, choose or type a category, and optionally enter a price note, an HTTPS store link, a direct HTTPS picture link, a public subtitle, and a public note about why you want the item. Select a saved item to edit or remove it. Visitors complete purchases with the retailer. Remove a received gift from the editor.
 
 Before deployment, apply `migrations/wishlist.sql` followed by `migrations/wishlist-notes.sql` and `migrations/wishlist-subtitles.sql` (for an existing wishlist, apply only pending migrations) to the **website database**. Pause wishlist writes during an existing list’s migration and code cutover. The copy migrations retain their source tables for rollback. Each needs CREATE on the destination, SELECT on both tables, and INSERT on the destination. Allow the application account SELECT, INSERT, UPDATE and DELETE on `wishlist_gifts`, and run `composer dump-autoload --no-scripts`. Serve over HTTPS and forward the Authorization header to PHP. Set `WISHLIST_PASSWORD_HASH` to a PHP `password_hash()` of your preset password in protected configuration (single-quote hashes in dotenv). Open the editor and sign in as `wishlist` with that password. Use your web server’s login rate limiting.
