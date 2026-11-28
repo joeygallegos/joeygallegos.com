@@ -45,7 +45,23 @@
 			{% for saved in items %}<li><a href="{{ url_for('wishlist-manage', {id: saved.id}) }}">{{ saved.name }}</a> · {{ saved.category }}</li>{% endfor %}
 		</ul></section>{% endif %}
 	{% else %}
-		{% if groups is not empty %}<p>Gift ideas I’ve picked out. Follow a store link to buy a gift.</p>{% endif %}
+		{% if has_items %}
+			<form class="price-filter" method="get" action="{{ url_for('wishlist') }}" aria-label="Shop by price">
+				<label for="price">Shop by price</label>
+				<div class="price-controls">
+					<select id="price" name="price" aria-describedby="price-guide">
+						<option value="all"{{ price_view == 'all' ? ' selected' }}>All gifts by category</option>
+						<option value="grouped"{{ price_view == 'grouped' ? ' selected' }}>Group all gifts by price</option>
+						{% for value, label in price_bands %}
+							<option value="{{ value }}"{{ price_view == value ? ' selected' }}>{{ label }}</option>
+						{% endfor %}
+					</select>
+					<button type="submit">Apply</button>
+					{% if price_view != 'all' %}<a href="{{ url_for('wishlist') }}">Clear</a>{% endif %}
+				</div>
+				<small id="price-guide">Items are grouped by the first dollar amount shown.</small>
+			</form>
+		{% endif %}
 		{% for category, items in groups %}
 			<section><h2>{{ category }}</h2><div class="cards">
 				{% for item in items %}
@@ -62,7 +78,10 @@
 					</article>
 				{% endfor %}
 			</div></section>
-		{% else %}<p>I haven’t added any gift ideas yet. Check back soon.</p>{% endfor %}
+		{% else %}
+			{% if has_items %}<p>No gifts in this price range. <a href="{{ url_for('wishlist') }}">See all gifts</a>.</p>
+			{% else %}<p>I haven’t added any gift ideas yet. Check back soon.</p>{% endif %}
+		{% endfor %}
 	{% endif %}
 </main>
 </body>

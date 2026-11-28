@@ -22,8 +22,14 @@ textarea { resize: vertical; }
 form { display: grid; gap: .4rem; max-width: 36rem; }
 label { margin-top: .5rem; font-weight: 600; }
 small { font-weight: normal; }
-input, textarea, button { padding: .7rem; border: 1px solid #87948c; border-radius: .35rem; font: inherit; min-width: 0; }
+input, textarea, select, button { padding: .7rem; border: 1px solid #87948c; border-radius: .35rem; font: inherit; min-width: 0; }
 button { margin: .75rem .75rem .25rem 0; background: #175946; color: white; cursor: pointer; }
 summary { cursor: pointer; }
 [role="alert"] { color: #982c19; }
 li { margin-block: .4rem; overflow-wrap: anywhere; }
+
+.price-filter { margin-top: 1.5rem; }
+.price-filter label { margin-top: 0; }
+.price-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.price-controls select { background: white; color: inherit; max-width: 100%; }
+.price-controls button { margin: 0; }

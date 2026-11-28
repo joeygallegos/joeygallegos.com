@@ -38,7 +38,8 @@ final class WishlistTest extends TestCase
 			if ($owner) {
 				$request = $request->withHeader('Authorization', 'Basic ' . base64_encode('wishlist:test-password'));
 			}
-			return $app->handle($request->withParsedBody($body));
+			parse_str($request->getUri()->getQuery(), $query);
+			return $app->handle($request->withQueryParams($query)->withParsedBody($body));
 		};
 		// Read the actual form tokens so every mutation exercises the application's one-use CSRF contract.
 		$post = static function ($path, $body) use ($send) {
@@ -67,6 +68,13 @@ final class WishlistTest extends TestCase
 			DB::table('wishlist_gifts')->insert(['name' => 'Field guide', 'category' => 'Books', 'price' => '', 'product_url' => '']);
 			$public = (string)$send('GET', '', [], false)->getBody();
 			self::assertMatchesRegularExpression('~<h2>Safe Picks</h2>.*<h2>Books</h2>.*<h2>Kitchen</h2>~s', $public);
+			$grouped = (string)$send('GET', '?price=grouped', [], false)->getBody();
+			self::assertMatchesRegularExpression('~<h2>[$]25 to under [$]50</h2>.*Salt &amp; Pepper.*<h2>Price not listed</h2>~s', $grouped);
+			$filtered = (string)$send('GET', '?price=25-50', [], false)->getBody();
+			self::assertStringContainsString('Salt &amp; Pepper', $filtered);
+			self::assertStringNotContainsString('<h3>Gift card</h3>', $filtered);
+			self::assertStringContainsString('No gifts in this price range', (string)$send('GET', '?price=100-plus', [], false)->getBody());
+			self::assertStringContainsString('<h2>Safe Picks</h2>', (string)$send('GET', '?price[]=grouped', [], false)->getBody());
 			DB::table('wishlist_gifts')->whereIn('category', ['Safe Picks', 'Books'])->delete();
 			foreach (['Kitchen', 'Salt &amp; Pepper', 'Around $25', 'For the kitchen', 'Why I want this', 'with &lt;friends&gt;', 'href="https://example.test/shop"', 'src="https://example.test/photo.jpg"'] as $expected) {
 				self::assertStringContainsString($expected, $public);

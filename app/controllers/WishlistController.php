@@ -18,7 +18,48 @@ final class WishlistController extends BaseController
 
 	public function index(Request $request, Response $response): Response
 	{
-		$groups = DB::table('wishlist_gifts')->orderBy('category')->orderBy('name')->orderBy('id')->get()->groupBy('category');
+		$items = DB::table('wishlist_gifts')->orderBy('category')->orderBy('name')->orderBy('id')->get();
+		$priceBands = [
+			'under-25' => 'Under $25',
+			'25-50' => '$25 to under $50',
+			'50-100' => '$50 to under $100',
+			'100-plus' => '$100 and up',
+			'unpriced' => 'Price not listed',
+		];
+		$priceView = $request->getQueryParams()['price'] ?? 'all';
+		if (!is_string($priceView) || ($priceView !== 'grouped' && !isset($priceBands[$priceView]))) {
+			$priceView = 'all';
+		}
+
+		$priceGroups = $priceView === 'all' ? [] : $items->groupBy(static function ($item) {
+			// Price notes can contain ranges or targets. The first dollar amount is the listed starting price.
+			if (!preg_match('/[$]([0-9]+(?:,[0-9]{3})*(?:[.][0-9]{1,2})?)/', $item->price, $match)) {
+				return 'unpriced';
+			}
+			$amount = (float)str_replace(',', '', $match[1]);
+			return match (true) {
+				$amount < 25 => 'under-25',
+				$amount < 50 => '25-50',
+				$amount < 100 => '50-100',
+				default => '100-plus',
+			};
+		})->all();
+
+		if ($priceView !== 'all') {
+			$bandsToShow = $priceView === 'grouped' ? $priceBands : [$priceView => $priceBands[$priceView]];
+			$groups = [];
+			foreach ($bandsToShow as $key => $label) {
+				if (isset($priceGroups[$key])) {
+					$groups[$label] = $priceGroups[$key];
+				}
+			}
+			return $this->container->get('view')->render($response, 'wishlist.twig', [
+				'groups' => $groups, 'price_view' => $priceView, 'price_bands' => $priceBands,
+				'has_items' => $items->isNotEmpty(),
+			]);
+		}
+
+		$groups = $items->groupBy('category');
 		$sectionOrder = require __DIR__ . '/../config/wishlist-section-order.php';
 		$orderedGroups = [];
 		foreach ($sectionOrder as $category) {
@@ -28,7 +69,8 @@ final class WishlistController extends BaseController
 		}
 		// Categories outside the configured order keep the database's alphabetical ordering.
 		return $this->container->get('view')->render($response, 'wishlist.twig', [
-			'groups' => $orderedGroups + $groups->all(),
+			'groups' => $orderedGroups + $groups->all(), 'price_view' => $priceView, 'price_bands' => $priceBands,
+			'has_items' => $items->isNotEmpty(),
 		]);
 	}
 

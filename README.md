@@ -128,6 +128,8 @@ See [the test and rollout plan](docs/commander-cody-test-plan.md) for local comm
 
 ## Wishlist
 
+The public **Shop by price** control can group all gifts by budget or show a single price band. It uses the first dollar amount in each price note. Gifts without a dollar amount appear in **Price not listed**.
+
 Edit `app/config/wishlist-section-order.php` to choose the order of the public sections. Listed categories appear first in the order shown. Other categories appear alphabetically.
 
 Share `/wishlist` for the public list. On `/wishlist/manage`, add an item by name, choose or type a category, and optionally enter a price note, an HTTPS store link, a direct HTTPS picture link, a public subtitle, and a public note about why you want the item. Select a saved item to edit or remove it. Visitors complete purchases with the retailer. Remove a received gift from the editor.
