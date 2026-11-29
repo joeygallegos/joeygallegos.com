@@ -84,9 +84,6 @@ li { margin-block: .4rem; overflow-wrap: anywhere; }
 	border-radius: .4rem;
 	background: var(--tag-bg);
 	color: #fff;
-	/* Keep the white lettering legible on the brightest backgrounds. */
-	-webkit-text-stroke: 2.4px #161021;
-	paint-order: stroke fill;
 	font-weight: 700;
 	line-height: 1.2;
 	white-space: nowrap;
