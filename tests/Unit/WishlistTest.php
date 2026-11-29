@@ -79,13 +79,17 @@ final class WishlistTest extends TestCase
 			self::assertStringContainsString('<h3>Salt &amp; Pepper</h3>', $tagged);
 			self::assertStringContainsString('<h3>Field guide</h3>', $tagged);
 			self::assertStringNotContainsString('<h3>Gift card</h3>', $tagged);
-			self::assertSame(1, substr_count($tagged, 'aria-current="true"'));
-			self::assertStringContainsString('name="tag" value="gift"', $tagged);
+			self::assertSame(2, substr_count($tagged, 'aria-current="true"'));
+			self::assertStringNotContainsString('<select id="price"', $tagged);
+			self::assertSame(7, substr_count($tagged, 'class="price-chip"'));
+			self::assertStringContainsString('class="price-chip" href="/wishlist?tag=gift" aria-current="true">All prices</a>', $tagged);
+			self::assertStringContainsString('class="price-chip" href="/wishlist?tag=gift&amp;price=grouped">Group by price</a>', $tagged);
 			$tagPrice = (string)$send('GET', '?tag=gift&price=25-50', [], false)->getBody();
 			self::assertStringContainsString('<h3>Salt &amp; Pepper</h3>', $tagPrice);
 			self::assertStringNotContainsString('<h3>Field guide</h3>', $tagPrice);
 			self::assertStringContainsString('class="tag-reset" href="/wishlist?price=25-50"', $tagPrice);
 			self::assertStringContainsString('price=25-50&amp;tag=kitchen', $tagPrice);
+			self::assertStringContainsString('class="price-chip" href="/wishlist?tag=gift&amp;price=25-50" aria-current="true">', $tagPrice);
 			self::assertStringContainsString('No gifts match this tag and price range', (string)$send('GET', '?tag=gift&price=100-plus', [], false)->getBody());
 			self::assertStringContainsString('<h3>Field guide</h3>', (string)$send('GET', '?tag[]=gift', [], false)->getBody());
 			self::assertStringContainsString('value="Seasoning,Gift"', (string)$send('GET', '/manage/1')->getBody());
@@ -94,7 +98,7 @@ final class WishlistTest extends TestCase
 			self::assertSame(20, substr_count((string)$send('GET', '', [], false)->getBody(), 'class="wishlist-tag '));
 			$outsideTop = (string)$send('GET', '?tag=seasoning', [], false)->getBody();
 			self::assertSame(20, substr_count($outsideTop, 'class="wishlist-tag '));
-			self::assertSame(1, substr_count($outsideTop, 'aria-current="true"'));
+			self::assertSame(2, substr_count($outsideTop, 'aria-current="true"'));
 			DB::table('wishlist_item_tags')->where('item_id', 3)->delete();
 			self::assertMatchesRegularExpression('~<h2>Safe Picks</h2>.*<h2>Books</h2>.*<h2>Kitchen</h2>~s', $public);
 			$grouped = (string)$send('GET', '?price=grouped', [], false)->getBody();

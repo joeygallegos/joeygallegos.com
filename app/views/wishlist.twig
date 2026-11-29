@@ -33,7 +33,7 @@
 	{% endif %}
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Karla:400,700|Montserrat:100,300,400,500">
 	{% if not manage %}<link rel="stylesheet" href="/assets/styles/animate-4.1.1.min.css">{% endif %}
-	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=8">
+	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=9">
 </head>
 <body>
 <main>
@@ -130,24 +130,19 @@
 			</div>
 		{% endif %}
 		{% if has_items %}
-			<form class="price-filter" method="get" action="{{ url_for('wishlist') }}" aria-label="Shop by price">
-				{% if active_tag %}<input type="hidden" name="tag" value="{{ active_tag.key }}">{% endif %}
-				<div>
-					<label for="price">Shop by price</label>
+			<div class="price-filter" role="group" aria-labelledby="price-filter-label" aria-describedby="price-guide">
+				<div class="price-filter-heading">
+					<strong id="price-filter-label">Shop by price</strong>
 					<small id="price-guide">Uses the first dollar amount shown.</small>
 				</div>
 				<div class="price-controls">
-					<select id="price" name="price" aria-describedby="price-guide">
-						<option value="all"{{ price_view == 'all' ? ' selected' }}>All gifts by category</option>
-						<option value="grouped"{{ price_view == 'grouped' ? ' selected' }}>Group all gifts by price</option>
-						{% for value, label in price_bands %}
-							<option value="{{ value }}"{{ price_view == value ? ' selected' }}>{{ label }}</option>
-						{% endfor %}
-					</select>
-					<button type="submit">Apply</button>
-					{% if price_view != 'all' %}<a href="{{ url_for('wishlist', {}, tag_query) }}">Reset price</a>{% endif %}
+					{% set price_options = {all: 'All prices', grouped: 'Group by price'}|merge(price_bands) %}
+					{% for value, label in price_options %}
+						{% set query = value == 'all' ? tag_query : tag_query|merge({price: value}) %}
+						<a class="price-chip" href="{{ url_for('wishlist', {}, query) }}"{% if price_view == value %} aria-current="true"{% endif %}>{{ label }}</a>
+					{% endfor %}
 				</div>
-			</form>
+			</div>
 		{% endif %}
 		{% for category, items in groups %}
 			<section><h2>{{ category }}</h2>
