@@ -20,9 +20,8 @@ class CommanderCodyController extends BaseController
 
 	public function console(Request $request, Response $response): Response
 	{
-		$write = getenv('CODY_WRITE_NONCE');
-		$read = getenv('CODY_READ_NONCE');
-		if (!$write || !$read || hash_equals($write, $read)) {
+		$codes = CommanderCody::chainCodes();
+		if ($codes === null) {
 			return $this->failure($request, $response, 'Console configuration incomplete.', 503);
 		}
 		$state = &$_SESSION['cody'];
@@ -30,7 +29,7 @@ class CommanderCodyController extends BaseController
 		$query = $request->getQueryParams();
 		if ($request->getMethod() === 'GET' && isset($query['nonce'])) {
 			$nonce = is_string($query['nonce']) ? $query['nonce'] : '';
-			$role = hash_equals($write, $nonce) ? 'write' : (hash_equals($read, $nonce) ? 'read' : '');
+			$role = hash_equals($codes['write'], $nonce) ? 'write' : (hash_equals($codes['read'], $nonce) ? 'read' : '');
 			// Never replace $_SESSION: Slim's CSRF storage holds a reference into it.
 			$state = [];
 			session_regenerate_id(true);
@@ -43,14 +42,13 @@ class CommanderCodyController extends BaseController
 			}
 			return $this->home($response);
 		}
-		$operator = ($state['role'] ?? '') === 'write';
-		// Recheck the credential binding on every request so rotation revokes old sessions.
-		$expected = $operator ? $write : (($state['role'] ?? '') === 'read' ? $read : '');
-		if ($expected === '' || !hash_equals(hash('sha256', $expected), $state['credential'] ?? '')) {
+		$role = CommanderCody::sessionRole($state, $codes);
+		if ($role === null) {
 			$rejectedCode = $state['rejected_chain_code'] ?? 'not provided';
 			$state = [];
 			return $this->failure($request, $response, "Invalid access with that chain code\nUUID: " . $rejectedCode, 403);
 		}
+		$operator = $role === 'write';
 		$state['post_token'] ??= bin2hex(random_bytes(32));
 		try {
 			$model = $this->container->get(CommanderCody::class);
@@ -133,9 +131,7 @@ class CommanderCodyController extends BaseController
 
 	private function verified(string|false $secret): bool
 	{
-		$state = $_SESSION['cody'] ?? [];
-		return is_string($secret) && $secret !== '' && ($state['until'] ?? 0) > time()
-			&& hash_equals(hash('sha256', $secret), $state['mfa_binding'] ?? '');
+		return CommanderCody::sessionMfaVerified($_SESSION['cody'] ?? [], $secret);
 	}
 
 	private function csrf(Request $request): array

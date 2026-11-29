@@ -2,13 +2,16 @@
 
 namespace App\Controllers;
 
+use App\Middleware\CommanderCodyProtection;
 use App\Middleware\WishlistAccess;
+use App\Models\CommanderCody;
 use DI\Container;
 use Illuminate\Database\Capsule\Manager as DB;
 use Illuminate\Database\Query\Builder;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Routing\RouteContext;
+use Throwable;
 
 final class WishlistController extends BaseController
 {
@@ -152,10 +155,46 @@ final class WishlistController extends BaseController
 		] + $filterView);
 	}
 
+	private function manageRoutePrefix(Request $request): string
+	{
+		return CommanderCodyProtection::isWishlistPath($request->getUri()->getPath()) ? 'wishlist-cody-' : 'wishlist-';
+	}
+
+	private function redirectToCody(Request $request, Response $response, string $route, array $data = [], array $query = []): ?Response
+	{
+		if ($request->getMethod() !== 'GET' || $request->getUri()->getScheme() !== 'https'
+			|| $this->manageRoutePrefix($request) !== 'wishlist-' || getenv('WISHLIST_PASSWORD_HASH')
+			|| getenv('CODY_ENABLED') !== 'true') {
+			return null;
+		}
+		$destination = RouteContext::fromRequest($request)->getRouteParser()->urlFor('wishlist-cody-' . $route, $data, $query);
+		return $response->withHeader('Location', $destination)->withStatus(303);
+	}
+
 	private function authenticate(Request $request, Response $response): ?Response
 	{
 		if ($request->getUri()->getScheme() !== 'https') {
 			return $this->responseWithJson($request, $response, ['message' => 'HTTPS required.'], 403);
+		}
+		if ($this->manageRoutePrefix($request) === 'wishlist-cody-') {
+			$state = $_SESSION['cody'] ?? [];
+			$codes = CommanderCody::chainCodes();
+			// Check the operator role before touching the MFA store, and reuse its existing expiry.
+			if ($codes !== null && CommanderCody::sessionRole($state, $codes) === 'write' && ($state['until'] ?? 0) > time()) {
+				try {
+					if (CommanderCody::sessionMfaVerified($state, $this->container->get(CommanderCody::class)->secret())) {
+						return null;
+					}
+				} catch (Throwable) {
+					error_log('Wishlist Commander Cody authentication unavailable');
+				}
+			}
+			if ($request->getMethod() === 'GET') {
+				return $this->container->get('view')->render($response->withStatus(403), 'wishlist.twig', [
+					'manage' => true, 'manage_locked' => true, 'manage_prefix' => 'wishlist-cody-',
+				]);
+			}
+			return $this->responseWithJson($request, $response, ['message' => 'Unlock Commander Cody as an operator, then reopen Wishlist Manager.'], 403);
 		}
 		if (WishlistAccess::isAgent($request)) {
 			return null;
@@ -174,6 +213,9 @@ final class WishlistController extends BaseController
 	public function manage(Request $request, Response $response, array $args): Response
 	{
 		$response = $response->withHeader('Cache-Control', 'private, no-store')->withHeader('X-Frame-Options', 'DENY');
+		if ($redirect = $this->redirectToCody($request, $response, 'manage', $args)) {
+			return $redirect;
+		}
 		if ($denied = $this->authenticate($request, $response)) {
 			return $denied;
 		}
@@ -187,6 +229,11 @@ final class WishlistController extends BaseController
 	public function sections(Request $request, Response $response): Response
 	{
 		$response = $response->withHeader('Cache-Control', 'private, no-store')->withHeader('X-Frame-Options', 'DENY');
+		$categoryQuery = $request->getQueryParams()['category'] ?? null;
+		$query = is_string($categoryQuery) ? ['category' => $categoryQuery] : [];
+		if ($redirect = $this->redirectToCody($request, $response, 'sections', [], $query)) {
+			return $redirect;
+		}
 		if ($denied = $this->authenticate($request, $response)) {
 			return $denied;
 		}
@@ -220,7 +267,7 @@ final class WishlistController extends BaseController
 					: $comments->where('category', $category)->where('revision', $previous)
 						->update(['comment' => $draft, 'revision' => $previous + 1]);
 				if ($changed) {
-					$destination = RouteContext::fromRequest($request)->getRouteParser()->urlFor('wishlist-sections', [], ['category' => $category]);
+					$destination = RouteContext::fromRequest($request)->getRouteParser()->urlFor($this->manageRoutePrefix($request) . 'sections', [], ['category' => $category]);
 					return $response->withHeader('Location', $destination)->withStatus(303);
 				}
 				$error = 'This comment changed. Reopen the section to see the latest version.';
@@ -231,7 +278,7 @@ final class WishlistController extends BaseController
 		}
 
 		return $this->container->get('view')->render($response, 'wishlist.twig', [
-			'manage' => true, 'section_editor' => true, 'categories' => $categories, 'category' => $category,
+			'manage' => true, 'manage_prefix' => $this->manageRoutePrefix($request), 'section_editor' => true, 'categories' => $categories, 'category' => $category,
 			'comment' => $comment, 'revision' => $revision, 'comment_error' => $error,
 			'csrf_name' => $request->getAttribute('csrf_name'), 'csrf_value' => $request->getAttribute('csrf_value'),
 		]);
@@ -241,7 +288,7 @@ final class WishlistController extends BaseController
 	{
 		$items = DB::table('wishlist_gifts')->orderBy('category')->orderBy('name')->get(['id', 'category', 'name']);
 		return $this->container->get('view')->render($response, 'wishlist.twig', [
-			'manage' => true, 'item' => $item, 'items' => $items, 'errors' => $errors,
+			'manage' => true, 'manage_prefix' => $this->manageRoutePrefix($request), 'item' => $item, 'items' => $items, 'errors' => $errors,
 			'categories' => $items->pluck('category')->unique(),
 			'csrf_name' => $request->getAttribute('csrf_name'), 'csrf_value' => $request->getAttribute('csrf_value'),
 		]);
@@ -350,7 +397,7 @@ final class WishlistController extends BaseController
 			$result = $action === 'remove' ? ['removed' => (int)$id] : ['id' => (int)$id, 'revision' => $revision];
 			return $this->responseWithJson($request, $response, $result, $status);
 		}
-		$destination = RouteContext::fromRequest($request)->getRouteParser()->urlFor('wishlist-manage');
+		$destination = RouteContext::fromRequest($request)->getRouteParser()->urlFor($this->manageRoutePrefix($request) . 'manage');
 		return $response->withHeader('Location', $destination)->withStatus(303);
 	}
 }

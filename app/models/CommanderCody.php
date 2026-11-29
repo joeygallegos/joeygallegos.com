@@ -38,6 +38,27 @@ class CommanderCody
 		));
 	}
 
+	public static function chainCodes(): ?array
+	{
+		$write = getenv('CODY_WRITE_NONCE');
+		$read = getenv('CODY_READ_NONCE');
+		return !$write || !$read || hash_equals($write, $read) ? null : ['write' => $write, 'read' => $read];
+	}
+
+	public static function sessionRole(array $state, array $codes): ?string
+	{
+		$role = $state['role'] ?? '';
+		$code = $codes[$role] ?? null;
+		// Recheck the binding so rotating a chain code revokes existing sessions.
+		return $code !== null && hash_equals(hash('sha256', $code), $state['credential'] ?? '') ? $role : null;
+	}
+
+	public static function sessionMfaVerified(array $state, string|false $secret): bool
+	{
+		return is_string($secret) && $secret !== '' && ($state['until'] ?? 0) > time()
+			&& hash_equals(hash('sha256', $secret), $state['mfa_binding'] ?? '');
+	}
+
 	public function secret(): string|false
 	{
 		return $this->pdo->query('SELECT secret_base32 FROM mfa_settings WHERE id=1')->fetchColumn();

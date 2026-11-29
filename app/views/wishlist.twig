@@ -31,20 +31,23 @@
 		<meta name="twitter:image" content="{{ share_image }}">
 		<meta name="twitter:image:alt" content="{{ share_image_alt }}">
 	{% endif %}
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Karla:400,700|Montserrat:100,300,400,500">
+	{% if manage_prefix != 'wishlist-cody-' %}<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Karla:400,700|Montserrat:100,300,400,500">{% endif %}
 	{% if not manage %}<link rel="stylesheet" href="/assets/styles/animate-4.1.1.min.css">{% endif %}
 	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=10">
 </head>
 <body>
 <main>
 	<nav><a href="{{ url_for('home') }}">Joey Gallegos</a>
-	{% if manage %}<a href="{{ url_for('wishlist-manage') }}">Manage items</a>
-	<a href="{{ url_for('wishlist-sections') }}">Section comments</a>
-	<a href="{{ url_for('wishlist') }}">View public wishlist</a>{% endif %}</nav>
+	{% if manage and not manage_locked %}<a href="{{ url_for(manage_prefix ~ 'manage') }}">Manage items</a>
+	<a href="{{ url_for(manage_prefix ~ 'sections') }}">Section comments</a>{% endif %}
+	{% if manage %}<a href="{{ url_for('wishlist') }}">View public wishlist</a>{% endif %}</nav>
 	<h1>{{ section_editor ? 'Section comments' : (manage ? 'Manage wishlist' : 'My wishlist') }}</h1>
-	{% if section_editor %}
+	{% if manage_locked %}
+		<p>Open Commander Cody using your operator link and verify your authenticator code. Then choose <strong>Manage wishlist</strong> in the console.</p>
+		<p><a href="{{ url_for('commander-cody') }}">Open Commander Cody</a></p>
+	{% elseif section_editor %}
 		{% if categories is not empty %}
-			<form method="get" action="{{ url_for('wishlist-sections') }}">
+			<form method="get" action="{{ url_for(manage_prefix ~ 'sections') }}">
 				<label for="section-category">Section</label>
 				<select id="section-category" name="category">
 					{% for option in categories %}<option value="{{ option }}"{{ option is same as(category) ? ' selected' }}>{{ option }}</option>{% endfor %}
@@ -53,7 +56,7 @@
 			</form>
 			<section>
 				<h2>{{ category }}</h2>
-				<form method="post" action="{{ url_for('wishlist-sections') }}">
+				<form method="post" action="{{ url_for(manage_prefix ~ 'sections') }}">
 					<input type="hidden" name="csrf_name" value="{{ csrf_name }}">
 					<input type="hidden" name="csrf_value" value="{{ csrf_value }}">
 					<input type="hidden" name="category" value="{{ category }}">
@@ -73,7 +76,7 @@
 	{% elseif manage %}
 		<section>
 			<h2>{{ item.id ? 'Edit item' : 'Add an item' }}</h2>
-			<form method="post" action="{{ url_for('wishlist-api', item.id ? {id: item.id} : {}) }}">
+			<form method="post" action="{{ url_for(manage_prefix ~ 'api', item.id ? {id: item.id} : {}) }}">
 				<input type="hidden" name="csrf_name" value="{{ csrf_name }}">
 				<input type="hidden" name="csrf_value" value="{{ csrf_value }}">
 				<input type="hidden" name="revision" value="{{ item.revision }}">
@@ -100,13 +103,13 @@
 				{% if errors.tags %}<span role="alert" id="item-tags-error">{{ errors.tags }}</span>{% endif %}
 				<datalist id="categories">{% for category in categories %}<option value="{{ category }}"></option>{% endfor %}</datalist>
 				<div><button name="action" value="save">{{ item.id ? 'Save changes' : 'Add to wishlist' }}</button>
-				{% if item.id %}<a href="{{ url_for('wishlist-manage') }}">Cancel</a>{% endif %}</div>
+				{% if item.id %}<a href="{{ url_for(manage_prefix ~ 'manage') }}">Cancel</a>{% endif %}</div>
 				{% if item.id %}<details><summary>Remove item</summary><p>Remove this item from your wishlist?</p>
 					<button name="action" value="remove" formnovalidate>Yes, remove item</button></details>{% endif %}
 			</form>
 		</section>
 		{% if items is not empty %}<section><h2>Saved items</h2><ul>
-			{% for saved in items %}<li><a href="{{ url_for('wishlist-manage', {id: saved.id}) }}">{{ saved.name }}</a> · {{ saved.category }}</li>{% endfor %}
+			{% for saved in items %}<li><a href="{{ url_for(manage_prefix ~ 'manage', {id: saved.id}) }}">{{ saved.name }}</a> · {{ saved.category }}</li>{% endfor %}
 		</ul></section>{% endif %}
 	{% else %}
 		{% if filter_rows %}

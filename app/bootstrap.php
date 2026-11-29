@@ -8,7 +8,7 @@ date_default_timezone_set('America/Chicago');
 if (session_status() !== PHP_SESSION_ACTIVE) {
 	// Select the console cookie before starting PHP or binding Slim's CSRF storage.
 	$sessionPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
-	if (\App\Middleware\CommanderCodyProtection::isConsolePath(is_string($sessionPath) ? $sessionPath : '/')) {
+	if (\App\Middleware\CommanderCodyProtection::usesConsoleSession(is_string($sessionPath) ? $sessionPath : '/')) {
 		\App\Middleware\CommanderCodyProtection::configureSession();
 	}
 	session_start();

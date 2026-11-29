@@ -71,4 +71,10 @@ $app->get('/api/listen', SiteListenerController::class . ':getResponseFromSite')
 if (getenv('CODY_ENABLED') === 'true') {
 	$app->map(['GET', 'POST'], '/commandercody[/]', \App\Controllers\CommanderCodyController::class . ':console')
 		->setName('commander-cody');
+	$app->get('/commandercody/wishlist[/{id:[0-9]+}]', \App\Controllers\WishlistController::class . ':manage')
+		->setName('wishlist-cody-manage');
+	$app->map(['GET', 'POST'], '/commandercody/wishlist/sections', \App\Controllers\WishlistController::class . ':sections')
+		->setName('wishlist-cody-sections');
+	$app->post('/commandercody/wishlist/items[/{id:[0-9]+}]', \App\Controllers\WishlistController::class . ':api')
+		->setName('wishlist-cody-api');
 }

@@ -15,6 +15,16 @@ final class CommanderCodyProtection
 		return in_array(rawurldecode($path), ['/commandercody', '/commandercody/'], true);
 	}
 
+	public static function isWishlistPath(string $path): bool
+	{
+		return preg_match('~^/commandercody/wishlist(?:/[0-9]+|/sections|/items(?:/[0-9]+)?)?$~D', rawurldecode($path)) === 1;
+	}
+
+	public static function usesConsoleSession(string $path): bool
+	{
+		return self::isConsolePath($path) || self::isWishlistPath($path);
+	}
+
 	public static function configureSession(): void
 	{
 		// Run before bootstrap starts the session: console credentials must never use
@@ -30,7 +40,7 @@ final class CommanderCodyProtection
 
 	public function __invoke(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
 	{
-		if (!self::isConsolePath($request->getUri()->getPath())) {
+		if (!self::usesConsoleSession($request->getUri()->getPath())) {
 			return $handler->handle($request);
 		}
 

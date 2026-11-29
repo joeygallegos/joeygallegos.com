@@ -30,14 +30,28 @@ final class WishlistTest extends TestCase
 		$container->set('randomGenerator', new class { public function generateString() { return 'test'; } });
 		AppFactory::setContainer($container);
 		$app = AppFactory::create();
+		$codyEnvironment = [];
+		foreach (['CODY_ENABLED' => 'true', 'CODY_WRITE_NONCE' => 'test-operator', 'CODY_READ_NONCE' => 'test-observer'] as $key => $value) {
+			$codyEnvironment[$key] = getenv($key);
+			putenv($key . '=' . $value);
+		}
+		$cody = new class extends \App\Models\CommanderCody {
+			public string|false $testSecret = 'test-authenticator-secret';
+			public function __construct() {}
+			public function secret(): string|false { return $this->testSecret; }
+		};
+		$container->set(\App\Models\CommanderCody::class, $cody);
 		require dirname(__DIR__, 2) . '/app/routes.php';
 		$view = Twig::create(dirname(__DIR__, 2) . '/app/views');
 		$container->set('view', $view);
 		$app->add(TwigMiddleware::create($app, $view));
 		$tokens = [];
 		$app->add(new \App\Middleware\WishlistAccess(new Guard($app->getResponseFactory(), 'csrf', $tokens)));
+		$app->add(new \App\Middleware\CommanderCodyProtection());
+		$previousSession = $_SESSION ?? [];
+		$_SESSION = [];
 		$send = static function ($method, $path, $body = [], $owner = true) use ($app) {
-			$request = (new ServerRequestFactory())->createServerRequest($method, 'https://example.test/wishlist' . $path,
+			$request = (new ServerRequestFactory())->createServerRequest($method, 'https://example.test' . (str_starts_with($path, '/commandercody/') ? '' : '/wishlist') . $path,
 				[]);
 			if ($owner) {
 				$request = $request->withHeader('Authorization', 'Basic ' . base64_encode('wishlist:test-password'));
@@ -153,7 +167,62 @@ final class WishlistTest extends TestCase
 			self::assertSame('Agent gift', json_decode((string)$list->getBody(), true)['items'][0]['name']);
 			self::assertSame('For a project', json_decode((string)$list->getBody(), true)['items'][0]['note']);
 			self::assertStringContainsString('Agent gift', (string)$send('GET', '')->getBody());
+			putenv('WISHLIST_PASSWORD_HASH');
+			$editorPath = '/commandercody/wishlist';
+			$redirect = $send('GET', '/manage/1?nonce=never-forward', [], false);
+			self::assertSame(303, $redirect->getStatusCode());
+			self::assertSame($editorPath . '/1', $redirect->getHeaderLine('Location'));
+			self::assertSame($editorPath . '/sections?category=Uncategorized', $send('GET', '/manage/sections?category=Uncategorized', [], false)->getHeaderLine('Location'));
+
+			$locked = $send('GET', $editorPath . '?nonce=test-operator', [], false);
+			self::assertSame(403, $locked->getStatusCode());
+			self::assertSame('no-store', $locked->getHeaderLine('Cache-Control'));
+			self::assertSame('no-referrer', $locked->getHeaderLine('Referrer-Policy'));
+			self::assertStringContainsString('verify your authenticator code', (string)$locked->getBody());
+			self::assertStringNotContainsString('Agent gift', (string)$locked->getBody());
+
+			$_SESSION['cody'] = ['role' => 'read', 'credential' => hash('sha256', 'test-observer'),
+				'until' => time() + 600, 'mfa_binding' => hash('sha256', $cody->testSecret)];
+			self::assertSame(403, $send('GET', $editorPath, [], false)->getStatusCode());
+			$_SESSION['cody']['role'] = 'write';
+			$_SESSION['cody']['credential'] = hash('sha256', 'test-operator');
+			$deadline = $_SESSION['cody']['until'];
+			$editor = $send('GET', $editorPath, [], false);
+			self::assertSame(200, $editor->getStatusCode());
+			$html = (string)$editor->getBody();
+			self::assertStringContainsString('action="/commandercody/wishlist/items"', $html);
+			self::assertStringContainsString('Agent gift', $html);
+			self::assertSame(400, $send('POST', $editorPath . '/items', ['name' => 'No CSRF token'], false)->getStatusCode());
+			$codyPost = static function ($html, $path, $fields) use ($send) {
+				foreach (['csrf_name', 'csrf_value'] as $key) {
+					self::assertSame(1, preg_match('/name="' . $key . '" value="([^"]+)"/', $html, $match));
+					$fields[$key] = $match[1];
+				}
+				return $send('POST', $path, $fields, false);
+			};
+			$saved = $codyPost($html, $editorPath . '/items', ['name' => 'Cody gift', 'category' => 'Kitchen']);
+			self::assertSame(303, $saved->getStatusCode());
+			self::assertSame($editorPath, $saved->getHeaderLine('Location'));
+			$sections = $send('GET', $editorPath . '/sections?category=Kitchen', [], false);
+			self::assertSame(200, $sections->getStatusCode());
+			$saved = $codyPost((string)$sections->getBody(), $editorPath . '/sections', ['category' => 'Kitchen', 'comment' => 'Shared sign-in', 'revision' => '2']);
+			self::assertSame(303, $saved->getStatusCode());
+			self::assertSame($editorPath . '/sections?category=Kitchen', $saved->getHeaderLine('Location'));
+			self::assertSame($deadline, $_SESSION['cody']['until']);
+			self::assertSame(401, $send('GET', '/manage/api/items', [], false)->getStatusCode());
+			$_SESSION['cody']['until'] = time();
+			self::assertSame(403, $send('GET', $editorPath, [], false)->getStatusCode());
+			$_SESSION['cody']['until'] = $deadline;
+			$cody->testSecret = 'rotated-authenticator';
+			self::assertSame(403, $send('GET', $editorPath, [], false)->getStatusCode());
+			$cody->testSecret = 'test-authenticator-secret';
+			putenv('CODY_WRITE_NONCE=rotated-operator');
+			self::assertSame(403, $send('GET', $editorPath, [], false)->getStatusCode());
 		} finally {
+			$_SESSION = $previousSession;
+			foreach ($codyEnvironment as $key => $value) {
+				putenv($value === false ? $key : $key . '=' . $value);
+			}
 			putenv($previousToken === false ? 'WISHLIST_API_TOKEN' : 'WISHLIST_API_TOKEN=' . $previousToken);
 			putenv($original === false ? 'WISHLIST_PASSWORD_HASH' : 'WISHLIST_PASSWORD_HASH=' . $original);
 		}
