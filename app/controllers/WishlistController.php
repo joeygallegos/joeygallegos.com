@@ -64,13 +64,6 @@ final class WishlistController extends BaseController
 			array_pop($topTags);
 			$topTags[$tagView] = $activeTag;
 		}
-		// Follow display order so adjacent tags use different colors and enter in sequence.
-		$topTags = array_values($topTags);
-		foreach ($topTags as $index => $tag) {
-			$topTags[$index]['color'] = $index % 10;
-			$topTags[$index]['delay'] = $index * 30;
-		}
-
 		$priceBands = [
 			'under-25' => 'Under $25',
 			'25-50' => '$25 to under $50',
@@ -83,11 +76,38 @@ final class WishlistController extends BaseController
 			$priceView = 'all';
 		}
 
+		$priceQuery = $priceView === 'all' ? [] : ['price' => $priceView];
+		$tagQuery = $activeTag === null ? [] : ['tag' => $tagView];
+		$rows = [];
+		if ($hasItems) {
+			$categoryChips = array_map(static fn ($tag) => [
+				'type' => 'tag', 'label' => $tag['label'], 'selected' => $tag['key'] === $tagView,
+				'query' => $priceQuery + ['tag' => $tag['key']],
+			], array_values($topTags));
+			$priceChips = [];
+			foreach (['all' => 'All prices'] + $priceBands + ['grouped' => 'Group by price'] as $key => $label) {
+				$priceChips[] = [
+					'type' => 'price', 'label' => $label, 'selected' => $key === $priceView,
+					'query' => $key === 'all' ? $tagQuery : $tagQuery + ['price' => $key],
+				];
+			}
+			$rows = array_chunk($categoryChips, (int)ceil(count($categoryChips) / 2));
+			$rows[1] ??= [];
+			// Put price chips near the beginning of both rows so they are discoverable on narrow screens.
+			array_splice($rows[0], 1, 0, array_slice($priceChips, 0, 4));
+			array_splice($rows[1], 1, 0, array_slice($priceChips, 4));
+			$index = 0;
+			foreach ($rows as $rowIndex => $row) {
+				foreach ($row as $chipIndex => $chip) {
+					$rows[$rowIndex][$chipIndex] += ['color' => $index % 10, 'delay' => $index * 30];
+					$index++;
+				}
+			}
+		}
+
 		$filterView = [
-			'price_view' => $priceView, 'price_bands' => $priceBands, 'has_items' => $hasItems,
-			'price_query' => $priceView === 'all' ? [] : ['price' => $priceView],
-			'tag_query' => $activeTag === null ? [] : ['tag' => $tagView],
-			'active_tag' => $activeTag, 'tag_rows' => $topTags ? array_chunk($topTags, (int)ceil(count($topTags) / 2)) : [],
+			'has_items' => $hasItems, 'price_query' => $priceQuery, 'tag_query' => $tagQuery,
+			'active_tag' => $activeTag, 'filter_rows' => $rows,
 		];
 
 		$priceGroups = $priceView === 'all' ? [] : $items->groupBy(static function ($item) {

@@ -128,7 +128,7 @@ See [the test and rollout plan](docs/commander-cody-test-plan.md) for local comm
 
 ## Wishlist
 
-The public **Shop by price** tags can show one price band or group gifts by budget. Select **All prices** to clear the price selection. It uses the first dollar amount in each price note. **Browse by tag** shows up to 20 category and custom tags, with Safe Picks first and the rest ranked by item count. Select one tag and optionally combine it with a price filter. The public tag entrance uses locally served Animate.css 4.1.1 and respects reduced-motion preferences. Gifts without a dollar amount appear in **Price not listed**.
+The public **Filter by tag or price** strip includes category tags, custom tags, and price tags. Price tags can show one price band or group gifts by budget. Select **All prices** to clear the price selection. It uses the first dollar amount in each price note. The strip shows up to 20 category and custom tags, with Safe Picks first and the rest ranked by item count. Select one tag and optionally combine it with a price filter. The public tag entrance uses locally served Animate.css 4.1.1 and respects reduced-motion preferences. Gifts without a dollar amount appear in **Price not listed**.
 
 Edit `app/config/wishlist-section-order.php` to choose the order of the public sections. Listed categories appear first in the order shown. Other categories appear alphabetically.
 

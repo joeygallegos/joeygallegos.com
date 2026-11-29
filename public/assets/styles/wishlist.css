@@ -90,7 +90,7 @@ li { margin-block: .4rem; overflow-wrap: anywhere; }
 	text-decoration: none;
 }
 .wishlist-tag:hover { background-color: color-mix(in srgb, var(--tag-bg) 85%, black); }
-.wishlist-tag[aria-current="true"] { border-color: #161021; box-shadow: inset 0 0 0 1px #161021; }
+.wishlist-tag[data-selected="true"] { border-color: #161021; box-shadow: inset 0 0 0 1px #161021; }
 .tag-color-0 { --tag-bg: #ff1744; }
 .tag-color-1 { --tag-bg: #ff6d00; }
 .tag-color-2 { --tag-bg: #ffe600; }
@@ -105,29 +105,3 @@ li { margin-block: .4rem; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) {
 	.wishlist-tag.animate__animated { animation: none; }
 }
-
-.price-filter {
-	padding: clamp(.85rem, 3vw, 1.15rem);
-	border: 1px solid var(--line);
-	border-radius: .85rem;
-	background: var(--surface);
-}
-.price-filter-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .15rem .75rem; margin-bottom: .55rem; }
-.price-filter-heading small { color: var(--muted); }
-.price-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
-.price-chip {
-	display: inline-flex;
-	align-items: center;
-	min-height: 2.25rem;
-	padding: .28rem .65rem;
-	border: 1px solid #a5b8d7;
-	border-radius: .4rem;
-	background: white;
-	color: var(--action-deep);
-	font-weight: 700;
-	line-height: 1.2;
-	text-decoration: none;
-}
-.price-chip:hover { background: #e9f1ff; }
-.price-chip[aria-current="true"] { background: var(--action); border-color: var(--action); color: white; }
-.price-chip[aria-current="true"]:hover { background: var(--action-deep); }

@@ -33,7 +33,7 @@
 	{% endif %}
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Karla:400,700|Montserrat:100,300,400,500">
 	{% if not manage %}<link rel="stylesheet" href="/assets/styles/animate-4.1.1.min.css">{% endif %}
-	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=9">
+	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=10">
 </head>
 <body>
 <main>
@@ -109,37 +109,24 @@
 			{% for saved in items %}<li><a href="{{ url_for('wishlist-manage', {id: saved.id}) }}">{{ saved.name }}</a> · {{ saved.category }}</li>{% endfor %}
 		</ul></section>{% endif %}
 	{% else %}
-		{% if tag_rows %}
+		{% if filter_rows %}
 			<div class="tag-filter" role="group" aria-labelledby="tag-filter-label">
 				<div class="tag-filter-heading">
-					<strong id="tag-filter-label">Browse by tag</strong>
+					<strong id="tag-filter-label">Filter by tag or price</strong>
 					{% if active_tag %}<span class="tag-current">{{ active_tag.label }}</span><a class="tag-reset" href="{{ url_for('wishlist', {}, price_query) }}">Clear tag</a>{% endif %}
 				</div>
 				<div class="tag-scroll">
-					{% for row in tag_rows %}
+					{% for row in filter_rows %}
 						<div class="tag-row">
-							{% for tag in row %}
-								<a class="wishlist-tag tag-color-{{ tag.color }} animate__animated animate__fadeInUp" style="--tag-delay: {{ tag.delay }}ms" href="{{ url_for('wishlist', {}, price_query|merge({tag: tag.key})) }}"
-									{% if tag.key is same as(active_tag.key) %}aria-current="true"{% endif %}>
-									{% if tag.key is same as(active_tag.key) %}<span aria-hidden="true">✓</span>{% endif %}{{ tag.label }}
+							{% for chip in row %}
+								<a class="wishlist-tag tag-color-{{ chip.color }} animate__animated animate__fadeInUp" style="--tag-delay: {{ chip.delay }}ms"
+									href="{{ url_for('wishlist', {}, chip.query) }}" data-filter="{{ chip.type }}"{% if chip.selected %} data-selected="true"{% endif %}
+									{% if chip.selected and chip.type == 'tag' %}aria-current="true"{% endif %}
+									{% if chip.selected and chip.type == 'price' %}aria-label="{{ chip.label }} (selected)"{% endif %}>
+									{% if chip.selected %}<span aria-hidden="true">✓</span>{% endif %}{{ chip.label }}
 								</a>
 							{% endfor %}
 						</div>
-					{% endfor %}
-				</div>
-			</div>
-		{% endif %}
-		{% if has_items %}
-			<div class="price-filter" role="group" aria-labelledby="price-filter-label" aria-describedby="price-guide">
-				<div class="price-filter-heading">
-					<strong id="price-filter-label">Shop by price</strong>
-					<small id="price-guide">Uses the first dollar amount shown.</small>
-				</div>
-				<div class="price-controls">
-					{% set price_options = {all: 'All prices', grouped: 'Group by price'}|merge(price_bands) %}
-					{% for value, label in price_options %}
-						{% set query = value == 'all' ? tag_query : tag_query|merge({price: value}) %}
-						<a class="price-chip" href="{{ url_for('wishlist', {}, query) }}"{% if price_view == value %} aria-current="true"{% endif %}>{{ label }}</a>
 					{% endfor %}
 				</div>
 			</div>
