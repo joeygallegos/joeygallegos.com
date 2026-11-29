@@ -94,11 +94,11 @@ final class WishlistController extends BaseController
 					'query' => $key === 'all' ? $tagQuery : $tagQuery + ['price' => $key],
 				];
 			}
-			$rows = array_chunk($categoryChips, (int)ceil(count($categoryChips) / 2));
-			$rows[1] ??= [];
-			// Put price chips near the beginning of both rows so they are discoverable on narrow screens.
-			array_splice($rows[0], 1, 0, array_slice($priceChips, 0, 4));
-			array_splice($rows[1], 1, 0, array_slice($priceChips, 4));
+			// Keep the same chip style, with up to two rows per filter type.
+			$rows = array_merge(
+				array_chunk($categoryChips, (int)ceil(count($categoryChips) / 2)),
+				array_chunk($priceChips, (int)ceil(count($priceChips) / 2))
+			);
 			$index = 0;
 			foreach ($rows as $rowIndex => $row) {
 				foreach ($row as $chipIndex => $chip) {
