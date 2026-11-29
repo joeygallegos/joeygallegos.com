@@ -32,7 +32,7 @@
 		<meta name="twitter:image:alt" content="{{ share_image_alt }}">
 	{% endif %}
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Karla:400,700|Montserrat:100,300,400,500">
-	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=3">
+	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=4">
 </head>
 <body>
 <main>
@@ -92,6 +92,11 @@
 				<textarea id="note" name="note" rows="4" maxlength="1000" placeholder="I want this because when I…"
 					{% if errors.note %}aria-invalid="true" aria-describedby="note-error"{% endif %}>{{ item.note }}</textarea>
 				{% if errors.note %}<span role="alert" id="note-error">{{ errors.note }}</span>{% endif %}
+				<label for="item-tags">Tags <small>(optional)</small></label>
+				<small id="item-tags-guide">Separate tags with commas or pipes, for example Zelda, retro | games.</small>
+				<input id="item-tags" name="tags" maxlength="500" value="{{ item.tags }}"
+					aria-describedby="item-tags-guide{{ errors.tags ? ' item-tags-error' }}"{% if errors.tags %} aria-invalid="true"{% endif %}>
+				{% if errors.tags %}<span role="alert" id="item-tags-error">{{ errors.tags }}</span>{% endif %}
 				<datalist id="categories">{% for category in categories %}<option value="{{ category }}"></option>{% endfor %}</datalist>
 				<div><button name="action" value="save">{{ item.id ? 'Save changes' : 'Add to wishlist' }}</button>
 				{% if item.id %}<a href="{{ url_for('wishlist-manage') }}">Cancel</a>{% endif %}</div>
@@ -103,8 +108,29 @@
 			{% for saved in items %}<li><a href="{{ url_for('wishlist-manage', {id: saved.id}) }}">{{ saved.name }}</a> · {{ saved.category }}</li>{% endfor %}
 		</ul></section>{% endif %}
 	{% else %}
+		{% if tag_rows %}
+			<div class="tag-filter" role="group" aria-labelledby="tag-filter-label">
+				<div class="tag-filter-heading">
+					<strong id="tag-filter-label">Browse by tag</strong>
+					{% if active_tag %}<span class="tag-current">{{ active_tag.label }}</span><a class="tag-reset" href="{{ url_for('wishlist', {}, price_query) }}">Clear tag</a>{% endif %}
+				</div>
+				<div class="tag-scroll">
+					{% for row in tag_rows %}
+						<div class="tag-row">
+							{% for tag in row %}
+								<a class="wishlist-tag tag-color-{{ tag.color }}" href="{{ url_for('wishlist', {}, price_query|merge({tag: tag.key})) }}"
+									{% if tag.key is same as(active_tag.key) %}aria-current="true"{% endif %}>
+									{% if tag.key is same as(active_tag.key) %}<span aria-hidden="true">✓</span>{% endif %}{{ tag.label }}
+								</a>
+							{% endfor %}
+						</div>
+					{% endfor %}
+				</div>
+			</div>
+		{% endif %}
 		{% if has_items %}
 			<form class="price-filter" method="get" action="{{ url_for('wishlist') }}" aria-label="Shop by price">
+				{% if active_tag %}<input type="hidden" name="tag" value="{{ active_tag.key }}">{% endif %}
 				<div>
 					<label for="price">Shop by price</label>
 					<small id="price-guide">Uses the first dollar amount shown.</small>
@@ -118,7 +144,7 @@
 						{% endfor %}
 					</select>
 					<button type="submit">Apply</button>
-					{% if price_view != 'all' %}<a href="{{ url_for('wishlist') }}">Reset</a>{% endif %}
+					{% if price_view != 'all' %}<a href="{{ url_for('wishlist', {}, tag_query) }}">Reset price</a>{% endif %}
 				</div>
 			</form>
 		{% endif %}
@@ -147,7 +173,8 @@
 				{% endfor %}
 			</div></section>
 		{% else %}
-			{% if has_items %}<p>No gifts in this price range. <a href="{{ url_for('wishlist') }}">See all gifts</a>.</p>
+			{% if active_tag %}<p>No gifts match this tag and price range. <a href="{{ url_for('wishlist', {}, tag_query) }}">Reset price</a> or <a href="{{ url_for('wishlist', {}, price_query) }}">clear the tag</a>.</p>
+			{% elseif has_items %}<p>No gifts in this price range. <a href="{{ url_for('wishlist') }}">See all gifts</a>.</p>
 			{% else %}<p>I haven’t added any gift ideas yet. Check back soon.</p>{% endif %}
 		{% endfor %}
 	{% endif %}

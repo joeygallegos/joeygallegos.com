@@ -57,6 +57,48 @@ summary { cursor: pointer; }
 [role="alert"] { color: #b00020; }
 li { margin-block: .4rem; overflow-wrap: anywhere; }
 
+.tag-filter { margin-block: 0 1.15rem; }
+.tag-filter-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .15rem .85rem; min-height: 1.9rem; }
+.tag-current { color: var(--muted); overflow-wrap: anywhere; }
+.tag-reset { font-size: .9rem; font-weight: 700; text-underline-offset: .2em; }
+.tag-scroll {
+	/* Independent rows keep each chip compact and scroll together on narrow screens. */
+	display: grid;
+	gap: .4rem;
+	overflow-x: auto;
+	padding: .35rem .3rem .55rem;
+	scrollbar-width: thin;
+	scrollbar-color: #74809a var(--surface);
+}
+.tag-row { display: flex; align-items: center; gap: .42rem; width: max-content; }
+.wishlist-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: .25rem;
+	min-height: 2.15rem;
+	padding: .24rem .64rem;
+	border: 1px solid transparent;
+	border-radius: .4rem;
+	background: var(--tag-bg);
+	color: #222638;
+	font-weight: 700;
+	line-height: 1.2;
+	white-space: nowrap;
+	text-decoration: none;
+}
+.wishlist-tag:hover { text-decoration: underline; text-underline-offset: .18em; }
+.wishlist-tag[aria-current="true"] { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+.tag-color-0 { --tag-bg: #b7dcff; }
+.tag-color-1 { --tag-bg: #ffd387; }
+.tag-color-2 { --tag-bg: #ffc4ee; }
+.tag-color-3 { --tag-bg: #baf080; }
+.tag-color-4 { --tag-bg: #d9c2ff; }
+.tag-color-5 { --tag-bg: #ffb3aa; }
+.tag-color-6 { --tag-bg: #8ff1df; }
+.tag-color-7 { --tag-bg: #ffe777; }
+.tag-color-8 { --tag-bg: #ffd0bb; }
+.tag-color-9 { --tag-bg: #aee5f2; }
+
 .price-filter {
 	grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr);
 	align-items: center;

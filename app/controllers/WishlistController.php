@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Middleware\WishlistAccess;
 use DI\Container;
 use Illuminate\Database\Capsule\Manager as DB;
+use Illuminate\Database\Query\Builder;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Routing\RouteContext;
@@ -16,9 +17,53 @@ final class WishlistController extends BaseController
 		$this->container = $container;
 	}
 
+	private function itemsWithTags(): Builder
+	{
+		return DB::table('wishlist_gifts')
+			->leftJoin('wishlist_item_tags', 'wishlist_item_tags.item_id', '=', 'wishlist_gifts.id')
+			->select('wishlist_gifts.*')
+			->selectRaw("COALESCE(wishlist_item_tags.tags, '') AS tags");
+	}
+
+	private function parseTags(string $value): array
+	{
+		$tags = [];
+		foreach (preg_split('/[,|]/', $value) as $part) {
+			$label = trim($part);
+			if ($label !== '') {
+				$tags[mb_strtolower($label)] ??= $label;
+			}
+		}
+		return $tags;
+	}
+
 	public function index(Request $request, Response $response): Response
 	{
-		$items = DB::table('wishlist_gifts')->orderBy('category')->orderBy('name')->orderBy('id')->get();
+		$items = $this->itemsWithTags()->orderBy('category')->orderBy('name')->orderBy('id')->get();
+		$hasItems = $items->isNotEmpty();
+		$tags = [];
+		foreach ($items as $item) {
+			// Every category remains discoverable, and custom tags can span categories.
+			$item->filter_tags = [mb_strtolower($item->category) => $item->category] + $this->parseTags($item->tags);
+			foreach ($item->filter_tags as $key => $label) {
+				$tags[$key] ??= ['key' => (string)$key, 'label' => $label, 'count' => 0, 'color' => crc32((string)$key) % 10];
+				$tags[$key]['count']++;
+			}
+		}
+		$tagView = $request->getQueryParams()['tag'] ?? '';
+		$tagView = is_string($tagView) && isset($tags[$tagView]) ? $tagView : '';
+		$activeTag = $tags[$tagView] ?? null;
+		if ($activeTag !== null) {
+			$items = $items->filter(static fn ($item) => isset($item->filter_tags[$tagView]));
+		}
+		uasort($tags, static fn ($a, $b) => ($b['key'] === 'safe picks') <=> ($a['key'] === 'safe picks')
+			?: $b['count'] <=> $a['count'] ?: strcasecmp($a['label'], $b['label']));
+		$topTags = array_slice($tags, 0, 20, true);
+		// A directly linked tag stays visible and resettable even if it dropped out of the top 20.
+		if ($activeTag !== null && !isset($topTags[$tagView])) {
+			array_pop($topTags);
+			$topTags[$tagView] = $activeTag;
+		}
 		$priceBands = [
 			'under-25' => 'Under $25',
 			'25-50' => '$25 to under $50',
@@ -30,6 +75,13 @@ final class WishlistController extends BaseController
 		if (!is_string($priceView) || ($priceView !== 'grouped' && !isset($priceBands[$priceView]))) {
 			$priceView = 'all';
 		}
+
+		$filterView = [
+			'price_view' => $priceView, 'price_bands' => $priceBands, 'has_items' => $hasItems,
+			'price_query' => $priceView === 'all' ? [] : ['price' => $priceView],
+			'tag_query' => $activeTag === null ? [] : ['tag' => $tagView],
+			'active_tag' => $activeTag, 'tag_rows' => $topTags ? array_chunk($topTags, (int)ceil(count($topTags) / 2)) : [],
+		];
 
 		$priceGroups = $priceView === 'all' ? [] : $items->groupBy(static function ($item) {
 			// Price notes can contain ranges or targets. The first dollar amount is the listed starting price.
@@ -54,9 +106,8 @@ final class WishlistController extends BaseController
 				}
 			}
 			return $this->container->get('view')->render($response, 'wishlist.twig', [
-				'groups' => $groups, 'price_view' => $priceView, 'price_bands' => $priceBands,
-				'has_items' => $items->isNotEmpty(),
-			]);
+				'groups' => $groups,
+			] + $filterView);
 		}
 
 		$groups = $items->groupBy('category');
@@ -69,10 +120,9 @@ final class WishlistController extends BaseController
 		}
 		// Categories outside the configured order keep the database's alphabetical ordering.
 		return $this->container->get('view')->render($response, 'wishlist.twig', [
-			'groups' => $orderedGroups + $groups->all(), 'price_view' => $priceView, 'price_bands' => $priceBands,
+			'groups' => $orderedGroups + $groups->all(),
 			'section_comments' => DB::table('wishlist_section_comments')->pluck('comment', 'category'),
-			'has_items' => $items->isNotEmpty(),
-		]);
+		] + $filterView);
 	}
 
 	private function authenticate(Request $request, Response $response): ?Response
@@ -100,7 +150,7 @@ final class WishlistController extends BaseController
 		if ($denied = $this->authenticate($request, $response)) {
 			return $denied;
 		}
-		$item = isset($args['id']) ? DB::table('wishlist_gifts')->find($args['id']) : null;
+		$item = isset($args['id']) ? $this->itemsWithTags()->where('wishlist_gifts.id', $args['id'])->first() : null;
 		if (isset($args['id']) && !$item) {
 			return $this->responseWithJson($request, $response, ['message' => 'Item no longer exists.'], 404);
 		}
@@ -179,9 +229,9 @@ final class WishlistController extends BaseController
 		$id = $args['id'] ?? null;
 		if ($request->getMethod() === 'GET') {
 			if ($id === null) {
-				return $this->responseWithJson($request, $response, ['items' => DB::table('wishlist_gifts')->orderBy('id')->get()]);
+				return $this->responseWithJson($request, $response, ['items' => $this->itemsWithTags()->orderBy('wishlist_gifts.id')->get()]);
 			}
-			$item = DB::table('wishlist_gifts')->find($id);
+			$item = $this->itemsWithTags()->where('wishlist_gifts.id', $id)->first();
 			return $this->responseWithJson($request, $response, $item ? ['item' => $item] : ['message' => 'Item no longer exists.'], $item ? 200 : 404);
 		}
 
@@ -197,6 +247,7 @@ final class WishlistController extends BaseController
 		}
 		$values = [];
 		$errors = [];
+		$tags = null;
 		if ($action === 'save') {
 			foreach (['name' => 200, 'category' => 100, 'price' => 80, 'subtitle' => 240, 'note' => 1000, 'product_url' => 2048, 'image_url' => 2048] as $field => $limit) {
 				// Existing clients may omit the subtitle and note. An explicit empty string clears either field.
@@ -219,29 +270,54 @@ final class WishlistController extends BaseController
 					$errors[$field] = 'Enter a full HTTPS link.';
 				}
 			}
+			if (array_key_exists('tags', $body)) {
+				$draft = is_string($body['tags']) ? $body['tags'] : '';
+				if (!is_string($body['tags']) || mb_strlen($draft) > 500 || !mb_check_encoding($draft, 'UTF-8')) {
+					$errors['tags'] = 'Enter tags using up to 500 characters total.';
+				} else {
+					$labels = $this->parseTags($draft);
+					if (count($labels) > 20 || array_filter($labels, static fn ($tag) => mb_strlen($tag) > 40)) {
+						$errors['tags'] = 'Enter up to 20 tags of up to 40 characters each.';
+					} else {
+						$tags = implode(',', $labels);
+					}
+				}
+			}
 			if ($errors) {
+				$draftTags = array_key_exists('tags', $body)
+					? (is_string($body['tags']) ? $body['tags'] : '')
+					: ($id === null ? '' : DB::table('wishlist_item_tags')->where('item_id', $id)->value('tags'));
 				return $json ? $this->responseWithJson($request, $response, ['errors' => $errors], 422)
-					: $this->editor($request, $response->withStatus(422), $values + ['id' => $id, 'revision' => $body['revision'] ?? ''], $errors);
+					: $this->editor($request, $response->withStatus(422), $values + ['id' => $id, 'revision' => $body['revision'] ?? '', 'tags' => $draftTags], $errors);
 			}
 			$values['category'] = $values['category'] === '' ? 'Uncategorized' : $values['category'];
 		}
+		$previous = $id === null ? 0 : filter_var($body['revision'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+		if ($previous === false) {
+			return $this->responseWithJson($request, $response, ['message' => 'Supply the current item revision.'], 422);
+		}
+		$status = $id === null ? 201 : 200;
+		$revision = $previous + 1;
+		// Commit tags with the revision-checked item write so a stale form cannot overwrite or orphan them.
+		$id = DB::connection()->transaction(static function () use ($id, $previous, $revision, $action, $values, $tags) {
+			if ($id === null) {
+				$id = DB::table('wishlist_gifts')->insertGetId($values);
+			} else {
+				$row = DB::table('wishlist_gifts')->where('id', $id)->where('revision', $previous);
+				$changed = $action === 'remove' ? $row->delete() : $row->update($values + ['revision' => $revision]);
+				if (!$changed) {
+					return null;
+				}
+			}
+			if ($action === 'remove' || $tags === '') {
+				DB::table('wishlist_item_tags')->where('item_id', $id)->delete();
+			} elseif ($tags !== null) {
+				DB::table('wishlist_item_tags')->upsert([['item_id' => $id, 'tags' => $tags]], ['item_id'], ['tags']);
+			}
+			return $id;
+		});
 		if ($id === null) {
-			$id = DB::table('wishlist_gifts')->insertGetId($values);
-			$revision = 1;
-			$status = 201;
-		} else {
-			// Compare and update in one query so stale browser tabs and agents cannot overwrite newer edits.
-			$previous = filter_var($body['revision'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-			if ($previous === false) {
-				return $this->responseWithJson($request, $response, ['message' => 'Supply the current item revision.'], 422);
-			}
-			$row = DB::table('wishlist_gifts')->where('id', $id)->where('revision', $previous);
-			$revision = $previous + 1;
-			$changed = $action === 'remove' ? $row->delete() : $row->update($values + ['revision' => $revision]);
-			if (!$changed) {
-				return $this->responseWithJson($request, $response, ['message' => 'Item changed or was removed. Reopen the wishlist.'], 409);
-			}
-			$status = 200;
+			return $this->responseWithJson($request, $response, ['message' => 'Item changed or was removed. Reopen the wishlist.'], 409);
 		}
 		if ($json) {
 			$result = $action === 'remove' ? ['removed' => (int)$id] : ['id' => (int)$id, 'revision' => $revision];

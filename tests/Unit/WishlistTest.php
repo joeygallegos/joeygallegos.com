@@ -23,6 +23,8 @@ final class WishlistTest extends TestCase
 
 		DB::connection()->statement("CREATE TABLE wishlist_section_comments (category TEXT PRIMARY KEY, comment TEXT NOT NULL, revision INTEGER NOT NULL)");
 
+		DB::connection()->statement("CREATE TABLE wishlist_item_tags (item_id INTEGER PRIMARY KEY, tags TEXT NOT NULL)");
+
 		$container = new Container();
 		$container->set('contactFormLogger', new stdClass());
 		$container->set('randomGenerator', new class { public function generateString() { return 'test'; } });
@@ -64,11 +66,36 @@ final class WishlistTest extends TestCase
 			self::assertSame(400, $send('POST', '/manage/api/items', ['action' => 'save'])->getStatusCode());
 			self::assertSame(422, $post('/manage', ['action' => 'save', 'image_url' => 'file:///tmp/photo'])->getStatusCode());
 			$item = ['action' => 'save', 'name' => 'Salt & Pepper', 'category' => 'Kitchen', 'price' => 'Around $25', 'subtitle' => 'For the kitchen', 'note' => "For dinner\nwith <friends>",
-				'product_url' => 'https://example.test/shop', 'image_url' => 'https://example.test/photo.jpg'];
+				'product_url' => 'https://example.test/shop', 'image_url' => 'https://example.test/photo.jpg', 'tags' => ' Seasoning | Gift, seasoning '];
 			self::assertSame(303, $post('/manage', $item)->getStatusCode());
 			DB::table('wishlist_gifts')->insert(['name' => 'Gift card', 'category' => 'Safe Picks', 'price' => '', 'product_url' => '']);
 			DB::table('wishlist_gifts')->insert(['name' => 'Field guide', 'category' => 'Books', 'price' => '', 'product_url' => '']);
+			DB::table('wishlist_item_tags')->insert(['item_id' => 3, 'tags' => 'Gift']);
 			$public = (string)$send('GET', '', [], false)->getBody();
+			self::assertSame(2, substr_count($public, 'class="tag-row"'));
+			self::assertSame('Seasoning,Gift', DB::table('wishlist_item_tags')->where('item_id', 1)->value('tags'));
+			self::assertStringContainsString('tag=safe+picks', $public);
+			$tagged = (string)$send('GET', '?tag=gift', [], false)->getBody();
+			self::assertStringContainsString('<h3>Salt &amp; Pepper</h3>', $tagged);
+			self::assertStringContainsString('<h3>Field guide</h3>', $tagged);
+			self::assertStringNotContainsString('<h3>Gift card</h3>', $tagged);
+			self::assertSame(1, substr_count($tagged, 'aria-current="true"'));
+			self::assertStringContainsString('name="tag" value="gift"', $tagged);
+			$tagPrice = (string)$send('GET', '?tag=gift&price=25-50', [], false)->getBody();
+			self::assertStringContainsString('<h3>Salt &amp; Pepper</h3>', $tagPrice);
+			self::assertStringNotContainsString('<h3>Field guide</h3>', $tagPrice);
+			self::assertStringContainsString('class="tag-reset" href="/wishlist?price=25-50"', $tagPrice);
+			self::assertStringContainsString('price=25-50&amp;tag=kitchen', $tagPrice);
+			self::assertStringContainsString('No gifts match this tag and price range', (string)$send('GET', '?tag=gift&price=100-plus', [], false)->getBody());
+			self::assertStringContainsString('<h3>Field guide</h3>', (string)$send('GET', '?tag[]=gift', [], false)->getBody());
+			self::assertStringContainsString('value="Seasoning,Gift"', (string)$send('GET', '/manage/1')->getBody());
+			self::assertSame(422, $post('/manage/1', ['name' => 'Salt & Pepper', 'revision' => '1', 'tags' => str_repeat('x', 41)])->getStatusCode());
+			DB::table('wishlist_item_tags')->where('item_id', 3)->update(['tags' => implode(',', array_map(static fn ($i) => 'Extra ' . $i, range(1, 20)))]);
+			self::assertSame(20, substr_count((string)$send('GET', '', [], false)->getBody(), 'class="wishlist-tag '));
+			$outsideTop = (string)$send('GET', '?tag=seasoning', [], false)->getBody();
+			self::assertSame(20, substr_count($outsideTop, 'class="wishlist-tag '));
+			self::assertSame(1, substr_count($outsideTop, 'aria-current="true"'));
+			DB::table('wishlist_item_tags')->where('item_id', 3)->delete();
 			self::assertMatchesRegularExpression('~<h2>Safe Picks</h2>.*<h2>Books</h2>.*<h2>Kitchen</h2>~s', $public);
 			$grouped = (string)$send('GET', '?price=grouped', [], false)->getBody();
 			self::assertMatchesRegularExpression('~<h2>[$]25 to under [$]50</h2>.*Salt &amp; Pepper.*<h2>Price not listed</h2>~s', $grouped);
@@ -98,6 +125,7 @@ final class WishlistTest extends TestCase
 				self::assertStringContainsString($expected, $public);
 			}
 			self::assertSame(303, $post('/manage/1', ['action' => 'save', 'name' => 'New idea', 'revision' => '1'])->getStatusCode());
+			self::assertSame('Seasoning,Gift', DB::table('wishlist_item_tags')->where('item_id', 1)->value('tags'));
 			self::assertStringContainsString('Uncategorized', (string)$send('GET', '')->getBody());
 			self::assertStringContainsString('with &lt;friends&gt;', (string)$send('GET', '/manage/1')->getBody());
 			self::assertSame(422, $post('/manage/1', ['name' => 'New idea', 'revision' => '2', 'note' => str_repeat('x', 1001)])->getStatusCode());
@@ -106,6 +134,7 @@ final class WishlistTest extends TestCase
 			self::assertSame(409, $post('/manage/1', ['action' => 'remove', 'revision' => '1'])->getStatusCode());
 			self::assertSame(303, $post('/manage/1', ['action' => 'remove', 'revision' => '3'])->getStatusCode());
 			self::assertSame(404, $send('GET', '/manage/1')->getStatusCode());
+			self::assertSame(0, DB::table('wishlist_item_tags')->count());
 			self::assertStringContainsString('Check back soon', (string)$send('GET', '')->getBody());
 
 			$request = (new ServerRequestFactory())->createServerRequest('POST', 'https://example.test/wishlist/manage/api/items')
