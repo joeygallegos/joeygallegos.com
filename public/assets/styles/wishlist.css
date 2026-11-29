@@ -80,7 +80,7 @@ li { margin-block: .4rem; overflow-wrap: anywhere; }
 	border: 1px solid transparent;
 	border-radius: .4rem;
 	background: var(--tag-bg);
-	color: #222638;
+	color: var(--tag-ink, #151827);
 	font-weight: 700;
 	line-height: 1.2;
 	white-space: nowrap;
@@ -88,16 +88,16 @@ li { margin-block: .4rem; overflow-wrap: anywhere; }
 }
 .wishlist-tag:hover { text-decoration: underline; text-underline-offset: .18em; }
 .wishlist-tag[aria-current="true"] { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
-.tag-color-0 { --tag-bg: #b7dcff; }
-.tag-color-1 { --tag-bg: #ffd387; }
-.tag-color-2 { --tag-bg: #ffc4ee; }
-.tag-color-3 { --tag-bg: #baf080; }
-.tag-color-4 { --tag-bg: #d9c2ff; }
-.tag-color-5 { --tag-bg: #ffb3aa; }
-.tag-color-6 { --tag-bg: #8ff1df; }
-.tag-color-7 { --tag-bg: #ffe777; }
-.tag-color-8 { --tag-bg: #ffd0bb; }
-.tag-color-9 { --tag-bg: #aee5f2; }
+.tag-color-0 { --tag-bg: #2563eb; --tag-ink: #fff; }
+.tag-color-1 { --tag-bg: #ff8700; }
+.tag-color-2 { --tag-bg: #ff28a8; }
+.tag-color-3 { --tag-bg: #9dea00; }
+.tag-color-4 { --tag-bg: #722dfa; --tag-ink: #fff; }
+.tag-color-5 { --tag-bg: #d91343; --tag-ink: #fff; }
+.tag-color-6 { --tag-bg: #00e1be; }
+.tag-color-7 { --tag-bg: #ffda00; }
+.tag-color-8 { --tag-bg: #ff5635; }
+.tag-color-9 { --tag-bg: #00c3f2; }
 
 .price-filter {
 	grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr);
