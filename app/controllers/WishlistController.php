@@ -70,6 +70,7 @@ final class WishlistController extends BaseController
 		// Categories outside the configured order keep the database's alphabetical ordering.
 		return $this->container->get('view')->render($response, 'wishlist.twig', [
 			'groups' => $orderedGroups + $groups->all(), 'price_view' => $priceView, 'price_bands' => $priceBands,
+			'section_comments' => DB::table('wishlist_section_comments')->pluck('comment', 'category'),
 			'has_items' => $items->isNotEmpty(),
 		]);
 	}
@@ -104,6 +105,59 @@ final class WishlistController extends BaseController
 			return $this->responseWithJson($request, $response, ['message' => 'Item no longer exists.'], 404);
 		}
 		return $this->editor($request, $response, (array)$item);
+	}
+
+	public function sections(Request $request, Response $response): Response
+	{
+		$response = $response->withHeader('Cache-Control', 'private, no-store')->withHeader('X-Frame-Options', 'DENY');
+		if ($denied = $this->authenticate($request, $response)) {
+			return $denied;
+		}
+
+		$categories = DB::table('wishlist_gifts')->orderBy('category')->pluck('category')->unique()->values();
+		$saving = $request->getMethod() === 'POST';
+		$body = $saving ? (array)$request->getParsedBody() : $request->getQueryParams();
+		$category = $body['category'] ?? ($saving ? null : $categories->first());
+		if (($category !== null || $saving) && !$categories->containsStrict($category)) {
+			return $this->responseWithJson($request, $response, ['message' => 'Choose an existing wishlist section.'], 422);
+		}
+
+		$comments = DB::table('wishlist_section_comments');
+		$saved = $category === null ? null : (clone $comments)->where('category', $category)->first();
+		$comment = $saved->comment ?? '';
+		$revision = $saved->revision ?? 0;
+		$error = null;
+		if ($saving) {
+			$draft = $body['comment'] ?? null;
+			$previous = filter_var($body['revision'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+			if (!is_string($draft) || mb_strlen(trim($draft)) > 500 || $previous === false) {
+				$error = $previous === false ? 'Reopen this section before saving.' : 'Enter a comment of up to 500 characters.';
+				$comment = is_string($draft) ? $draft : $comment;
+				$revision = $previous === false ? '' : $previous;
+				$response = $response->withStatus(422);
+			} else {
+				$draft = trim($draft);
+				// Keep a revision even when clearing a comment, so an older form cannot restore it.
+				$changed = $previous === 0
+					? $comments->insertOrIgnore(['category' => $category, 'comment' => $draft, 'revision' => 1])
+					: $comments->where('category', $category)->where('revision', $previous)
+						->update(['comment' => $draft, 'revision' => $previous + 1]);
+				if ($changed) {
+					$destination = RouteContext::fromRequest($request)->getRouteParser()->urlFor('wishlist-sections', [], ['category' => $category]);
+					return $response->withHeader('Location', $destination)->withStatus(303);
+				}
+				$error = 'This comment changed. Reopen the section to see the latest version.';
+				$comment = $draft;
+				$revision = $previous;
+				$response = $response->withStatus(409);
+			}
+		}
+
+		return $this->container->get('view')->render($response, 'wishlist.twig', [
+			'manage' => true, 'section_editor' => true, 'categories' => $categories, 'category' => $category,
+			'comment' => $comment, 'revision' => $revision, 'comment_error' => $error,
+			'csrf_name' => $request->getAttribute('csrf_name'), 'csrf_value' => $request->getAttribute('csrf_value'),
+		]);
 	}
 
 	private function editor(Request $request, Response $response, array $item, array $errors = []): Response

@@ -38,6 +38,7 @@ article h3 { font-size: 1.26rem; letter-spacing: -.018em; margin: 0 0 .5rem; }
 article p { margin: 0 0 .75rem; }
 .item-subtitle { color: var(--muted); }
 .item-quote { margin: 0 0 .8rem; padding: .55rem .7rem; border-inline-start: 3px solid var(--accent); background: var(--surface); }
+.section-quote { width: fit-content; max-width: min(100%, 42rem); overflow-wrap: anywhere; }
 .item-quote strong { color: var(--action-deep); font-size: .875rem; }
 .item-quote .item-note { margin: .2rem 0 0; white-space: pre-wrap; font-style: italic; }
 .quote-mark { display: inline-block; margin-inline-end: .15rem; color: var(--action); font: 2.1rem/.55 Georgia, serif; vertical-align: -.2em; }

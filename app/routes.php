@@ -31,6 +31,8 @@ $app->get('/links', HomeController::class . ':getLinksPage')->setName('links-get
 $app->get('/wishlist', \App\Controllers\WishlistController::class . ':index')->setName('wishlist');
 $app->get('/wishlist/manage[/{id:[0-9]+}]', \App\Controllers\WishlistController::class . ':manage')
 	->setName('wishlist-manage');
+$app->map(['GET', 'POST'], '/wishlist/manage/sections', \App\Controllers\WishlistController::class . ':sections')
+	->setName('wishlist-sections');
 $app->map(['GET', 'POST'], '/wishlist/manage/api/items[/{id:[0-9]+}]', \App\Controllers\WishlistController::class . ':api')
 	->setName('wishlist-api');
 

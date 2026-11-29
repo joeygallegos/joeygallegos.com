@@ -32,14 +32,44 @@
 		<meta name="twitter:image:alt" content="{{ share_image_alt }}">
 	{% endif %}
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Karla:400,700|Montserrat:100,300,400,500">
-	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=2">
+	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=3">
 </head>
 <body>
 <main>
 	<nav><a href="{{ url_for('home') }}">Joey Gallegos</a>
-	{% if manage %}<a href="{{ url_for('wishlist') }}">View public wishlist</a>{% endif %}</nav>
-	<h1>{{ manage ? 'Manage wishlist' : 'My wishlist' }}</h1>
-	{% if manage %}
+	{% if manage %}<a href="{{ url_for('wishlist-manage') }}">Manage items</a>
+	<a href="{{ url_for('wishlist-sections') }}">Section comments</a>
+	<a href="{{ url_for('wishlist') }}">View public wishlist</a>{% endif %}</nav>
+	<h1>{{ section_editor ? 'Section comments' : (manage ? 'Manage wishlist' : 'My wishlist') }}</h1>
+	{% if section_editor %}
+		{% if categories is not empty %}
+			<form method="get" action="{{ url_for('wishlist-sections') }}">
+				<label for="section-category">Section</label>
+				<select id="section-category" name="category">
+					{% for option in categories %}<option value="{{ option }}"{{ option is same as(category) ? ' selected' }}>{{ option }}</option>{% endfor %}
+				</select>
+				<div><button type="submit">Open section</button></div>
+			</form>
+			<section>
+				<h2>{{ category }}</h2>
+				<form method="post" action="{{ url_for('wishlist-sections') }}">
+					<input type="hidden" name="csrf_name" value="{{ csrf_name }}">
+					<input type="hidden" name="csrf_value" value="{{ csrf_value }}">
+					<input type="hidden" name="category" value="{{ category }}">
+					<input type="hidden" name="revision" value="{{ revision }}">
+					<label for="section-comment">Comment</label>
+					<small id="section-comment-guide">Shown publicly above this section. Clear the text and save to remove it.</small>
+					<textarea id="section-comment" name="comment" rows="4" maxlength="500"
+						aria-describedby="section-comment-guide{{ comment_error ? ' section-comment-error' }}"
+						{% if comment_error %}aria-invalid="true"{% endif %}>{{ comment }}</textarea>
+					{% if comment_error %}<span role="alert" id="section-comment-error">{{ comment_error }}</span>{% endif %}
+					<div><button type="submit">Save comment</button></div>
+				</form>
+			</section>
+		{% else %}
+			<p>Add a wishlist item to create a section.</p>
+		{% endif %}
+	{% elseif manage %}
 		<section>
 			<h2>{{ item.id ? 'Edit item' : 'Add an item' }}</h2>
 			<form method="post" action="{{ url_for('wishlist-api', item.id ? {id: item.id} : {}) }}">
@@ -93,7 +123,11 @@
 			</form>
 		{% endif %}
 		{% for category, items in groups %}
-			<section><h2>{{ category }}</h2><div class="cards">
+			<section><h2>{{ category }}</h2>
+			{% if section_comments[category] is defined and section_comments[category] is not same as('') %}
+				<blockquote class="item-quote section-quote"><p class="item-note"><span class="quote-mark" aria-hidden="true">&#8220;</span>{{ section_comments[category] }}</p></blockquote>
+			{% endif %}
+			<div class="cards">
 				{% for item in items %}
 					<article>
 						{% if item.image_url %}<img src="{{ item.image_url }}" loading="lazy" alt="" referrerpolicy="no-referrer">{% endif %}

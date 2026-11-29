@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS wishlist_section_comments (
+    category VARCHAR(100) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    comment VARCHAR(500) NOT NULL,
+    revision INT UNSIGNED NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

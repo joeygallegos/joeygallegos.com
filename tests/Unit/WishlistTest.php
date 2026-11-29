@@ -21,6 +21,8 @@ final class WishlistTest extends TestCase
 		$db->setAsGlobal();
 		DB::connection()->statement("CREATE TABLE wishlist_gifts (id INTEGER PRIMARY KEY, category TEXT, name TEXT, price TEXT, product_url TEXT, image_url TEXT, subtitle TEXT DEFAULT '', note TEXT DEFAULT '', revision INTEGER DEFAULT 1)");
 
+		DB::connection()->statement("CREATE TABLE wishlist_section_comments (category TEXT PRIMARY KEY, comment TEXT NOT NULL, revision INTEGER NOT NULL)");
+
 		$container = new Container();
 		$container->set('contactFormLogger', new stdClass());
 		$container->set('randomGenerator', new class { public function generateString() { return 'test'; } });
@@ -75,6 +77,22 @@ final class WishlistTest extends TestCase
 			self::assertStringNotContainsString('<h3>Gift card</h3>', $filtered);
 			self::assertStringContainsString('No gifts in this price range', (string)$send('GET', '?price=100-plus', [], false)->getBody());
 			self::assertStringContainsString('<h2>Safe Picks</h2>', (string)$send('GET', '?price[]=grouped', [], false)->getBody());
+			$sectionsPath = '/manage/sections?category=Kitchen';
+			self::assertSame(401, $send('GET', $sectionsPath, [], false)->getStatusCode());
+			self::assertSame(400, $send('POST', '/manage/sections', ['category' => 'Kitchen', 'comment' => 'No token'])->getStatusCode());
+			$sectionComment = ['category' => 'Kitchen', 'comment' => 'Only these <items>', 'revision' => '0'];
+			self::assertSame(422, $post($sectionsPath, array_replace($sectionComment, ['category' => 'Missing']))->getStatusCode());
+			self::assertSame(422, $post($sectionsPath, array_replace($sectionComment, ['comment' => str_repeat('x', 501)]))->getStatusCode());
+			$savedComment = $post($sectionsPath, $sectionComment);
+			self::assertSame(303, $savedComment->getStatusCode());
+			self::assertSame('/wishlist/manage/sections?category=Kitchen', $savedComment->getHeaderLine('Location'));
+			self::assertMatchesRegularExpression('~<h2>Kitchen</h2>\s*<blockquote[^>]+>.*Only these &lt;items&gt;.*<h3>Salt &amp; Pepper</h3>~s', (string)$send('GET', '', [], false)->getBody());
+			self::assertStringNotContainsString('Only these', (string)$send('GET', '?price=grouped', [], false)->getBody());
+			self::assertStringContainsString('Only these &lt;items&gt;', (string)$send('GET', $sectionsPath)->getBody());
+			self::assertSame(409, $post($sectionsPath, $sectionComment)->getStatusCode());
+			self::assertSame(303, $post($sectionsPath, array_replace($sectionComment, ['comment' => '', 'revision' => '1']))->getStatusCode());
+			self::assertStringNotContainsString('section-quote', (string)$send('GET', '', [], false)->getBody());
+			self::assertSame(409, $post($sectionsPath, array_replace($sectionComment, ['revision' => '1']))->getStatusCode());
 			DB::table('wishlist_gifts')->whereIn('category', ['Safe Picks', 'Books'])->delete();
 			foreach (['Kitchen', 'Salt &amp; Pepper', 'Around $25', 'For the kitchen', 'Why I want this', 'with &lt;friends&gt;', 'href="https://example.test/shop"', 'src="https://example.test/photo.jpg"'] as $expected) {
 				self::assertStringContainsString($expected, $public);
