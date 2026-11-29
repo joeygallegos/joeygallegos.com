@@ -32,7 +32,8 @@
 		<meta name="twitter:image:alt" content="{{ share_image_alt }}">
 	{% endif %}
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Karla:400,700|Montserrat:100,300,400,500">
-	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=5">
+	{% if not manage %}<link rel="stylesheet" href="/assets/styles/animate-4.1.1.min.css">{% endif %}
+	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=6">
 </head>
 <body>
 <main>
@@ -118,7 +119,7 @@
 					{% for row in tag_rows %}
 						<div class="tag-row">
 							{% for tag in row %}
-								<a class="wishlist-tag tag-color-{{ tag.color }}" href="{{ url_for('wishlist', {}, price_query|merge({tag: tag.key})) }}"
+								<a class="wishlist-tag tag-color-{{ tag.color }} animate__animated animate__fadeInUp" style="--tag-delay: {{ tag.delay }}ms" href="{{ url_for('wishlist', {}, price_query|merge({tag: tag.key})) }}"
 									{% if tag.key is same as(active_tag.key) %}aria-current="true"{% endif %}>
 									{% if tag.key is same as(active_tag.key) %}<span aria-hidden="true">✓</span>{% endif %}{{ tag.label }}
 								</a>

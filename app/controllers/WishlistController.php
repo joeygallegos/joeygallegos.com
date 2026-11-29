@@ -46,7 +46,7 @@ final class WishlistController extends BaseController
 			// Every category remains discoverable, and custom tags can span categories.
 			$item->filter_tags = [mb_strtolower($item->category) => $item->category] + $this->parseTags($item->tags);
 			foreach ($item->filter_tags as $key => $label) {
-				$tags[$key] ??= ['key' => (string)$key, 'label' => $label, 'count' => 0, 'color' => crc32((string)$key) % 10];
+				$tags[$key] ??= ['key' => (string)$key, 'label' => $label, 'count' => 0];
 				$tags[$key]['count']++;
 			}
 		}
@@ -64,6 +64,13 @@ final class WishlistController extends BaseController
 			array_pop($topTags);
 			$topTags[$tagView] = $activeTag;
 		}
+		// Follow display order so adjacent tags use different colors and enter in sequence.
+		$topTags = array_values($topTags);
+		foreach ($topTags as $index => $tag) {
+			$topTags[$index]['color'] = $index % 10;
+			$topTags[$index]['delay'] = $index * 30;
+		}
+
 		$priceBands = [
 			'under-25' => 'Under $25',
 			'25-50' => '$25 to under $50',
