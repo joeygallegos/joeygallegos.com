@@ -33,7 +33,7 @@
 	{% endif %}
 	{% if manage_prefix != 'wishlist-cody-' %}<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Karla:400,700|Montserrat:100,300,400,500">{% endif %}
 	{% if not manage %}<link rel="stylesheet" href="/assets/styles/animate-4.1.1.min.css">{% endif %}
-	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=10">
+	<link rel="stylesheet" href="/assets/styles/wishlist.css?v=11">
 </head>
 <body>
 <main>
@@ -119,7 +119,11 @@
 					{% if active_tag %}<span class="tag-current">{{ active_tag.label }}</span><a class="tag-reset" href="{{ url_for('wishlist', {}, price_query) }}">Clear tag</a>{% endif %}
 				</div>
 				<div class="tag-scroll">
+					{% set previous_type = null %}
 					{% for row in filter_rows %}
+						{% set row_type = (row|first).type %}
+						{% if previous_type == 'tag' and row_type == 'price' %}<span class="tag-divider" aria-hidden="true"></span>{% endif %}
+						{% set previous_type = row_type %}
 						<div class="tag-row">
 							{% for chip in row %}
 								<a class="wishlist-tag tag-color-{{ chip.color }} animate__animated animate__fadeInUp" style="--tag-delay: {{ chip.delay }}ms"

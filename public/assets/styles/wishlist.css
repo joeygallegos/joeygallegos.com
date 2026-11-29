@@ -71,6 +71,16 @@ li { margin-block: .4rem; overflow-wrap: anywhere; }
 	scrollbar-color: #74809a var(--surface);
 }
 .tag-row { display: flex; align-items: center; gap: .42rem; width: max-content; }
+.tag-divider {
+	position: sticky;
+	left: .3rem;
+	width: .55rem;
+	height: 2px;
+	margin-block: .1rem;
+	border-radius: 2px;
+	background: var(--accent);
+	box-shadow: .75rem 0 var(--accent);
+}
 .wishlist-tag {
 	--animate-duration: 380ms;
 	--tag-delay: 0ms;

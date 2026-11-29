@@ -87,6 +87,8 @@ final class WishlistTest extends TestCase
 			DB::table('wishlist_item_tags')->insert(['item_id' => 3, 'tags' => 'Gift']);
 			$public = (string)$send('GET', '', [], false)->getBody();
 			self::assertSame(4, preg_match_all('~<div class="tag-row">(.*?)</div>~s', $public, $rows));
+			self::assertSame(1, substr_count($public, 'class="tag-divider"'));
+			self::assertMatchesRegularExpression('~data-filter="tag"(?:(?!data-filter).)*<span class="tag-divider" aria-hidden="true"></span>\s*<div class="tag-row">\s*<a[^>]*data-filter="price"~s', $public);
 			foreach (['tag', 'tag', 'price', 'price'] as $index => $type) {
 				preg_match_all('~data-filter="([^"]+)"~', $rows[1][$index], $filters);
 				self::assertSame([$type], array_values(array_unique($filters[1])));
