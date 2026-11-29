@@ -84,23 +84,26 @@ li { margin-block: .4rem; overflow-wrap: anywhere; }
 	border-radius: .4rem;
 	background: var(--tag-bg);
 	color: #fff;
+	/* Keep the white lettering legible on the brightest backgrounds. */
+	-webkit-text-stroke: 2.4px #161021;
+	paint-order: stroke fill;
 	font-weight: 700;
 	line-height: 1.2;
 	white-space: nowrap;
 	text-decoration: none;
 }
 .wishlist-tag:hover { background-color: color-mix(in srgb, var(--tag-bg) 85%, black); }
-.wishlist-tag[aria-current="true"] { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
-.tag-color-0 { --tag-bg: #c91536; }
-.tag-color-1 { --tag-bg: #b64500; }
-.tag-color-2 { --tag-bg: #896300; }
-.tag-color-3 { --tag-bg: #2c7800; }
-.tag-color-4 { --tag-bg: #007b67; }
-.tag-color-5 { --tag-bg: #00748e; }
-.tag-color-6 { --tag-bg: #1455d9; }
-.tag-color-7 { --tag-bg: #4933c7; }
-.tag-color-8 { --tag-bg: #7a26be; }
-.tag-color-9 { --tag-bg: #b50078; }
+.wishlist-tag[aria-current="true"] { border-color: #161021; box-shadow: inset 0 0 0 1px #161021; }
+.tag-color-0 { --tag-bg: #ff1744; }
+.tag-color-1 { --tag-bg: #ff6d00; }
+.tag-color-2 { --tag-bg: #ffe600; }
+.tag-color-3 { --tag-bg: #a6ff00; }
+.tag-color-4 { --tag-bg: #00ff87; }
+.tag-color-5 { --tag-bg: #00e5ff; }
+.tag-color-6 { --tag-bg: #3683ff; }
+.tag-color-7 { --tag-bg: #5040ff; }
+.tag-color-8 { --tag-bg: #ac23ff; }
+.tag-color-9 { --tag-bg: #ff00a8; }
 
 @media (prefers-reduced-motion: reduce) {
 	.wishlist-tag.animate__animated { animation: none; }
